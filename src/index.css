@@ -2566,12 +2566,6 @@ select {
   box-shadow: 3px 3px 0 #000;
 }
 
-.ghost-gap {
-  display: block;
-  margin-top: 3px;
-  color: #4b4a66;
-}
-
 .ghost-hud.behind .ghost-text {
   background: #fff3b0;
 }

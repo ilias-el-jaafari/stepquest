@@ -31,13 +31,29 @@ export type Snap = {
   offsetM: number
 }
 
+/** Never look less far ahead than this, metres. */
+export const MIN_AHEAD_M = 40
+/** Brisk running pace that bounds how far a walker can have gone since the previous fix, m/s. */
+export const PLAUSIBLE_MPS = 3
+
+/**
+ * How far ahead of the last progress a fix may be matched (quest 6i.1): what a walker could plausibly have
+ * covered since the previous fix, plus twice the accuracy, never under `MIN_AHEAD_M`. A fixed 400 m window
+ * let a noisy fix near the return leg of a U-turn or a zig-zag jump progress to that later leg (task 93).
+ */
+export function plausibleAheadM(sinceLastS: number, accuracyM: number): number {
+  const dt = Number.isFinite(sinceLastS) ? Math.max(0, sinceLastS) : 0
+  const acc = Number.isFinite(accuracyM) ? Math.max(0, accuracyM) : 0
+  return Math.max(MIN_AHEAD_M, PLAUSIBLE_MPS * dt + 2 * acc)
+}
+
 /**
  * Snap a position to the route. With `nearAlongM`, only segments within a
  * window around the walker's last progress are considered first, so a loop
  * that crosses itself does not make the walker jump to the other pass.
  */
 export function snapToRoute(track: RouteTrack, p: LatLon, nearAlongM?: number, behindM = 60, aheadM = 400): Snap {
-  const windowed = nearAlongM === undefined ? undefined : bestSnap(track, p, nearAlongM - behindM, nearAlongM + aheadM)
+  const windowed = nearAlongM === undefined ? undefined : bestSnap(track, p, nearAlongM - behindM, nearAlongM + aheadM, nearAlongM)
   if (windowed && windowed.offsetM <= 60) return windowed
   const global = bestSnap(track, p, -Infinity, Infinity)!
   if (!windowed) return global
@@ -45,7 +61,14 @@ export function snapToRoute(track: RouteTrack, p: LatLon, nearAlongM?: number, b
   return global.offsetM + 25 < windowed.offsetM ? global : windowed
 }
 
-function bestSnap(track: RouteTrack, p: LatLon, fromM: number, toM: number): Snap | undefined {
+/**
+ * Inside the window, a segment counts this many metres of offset per metre between it and the last progress
+ * (ahead or behind) when segments are compared (each keeps its own perpendicular point, so there is no bias along
+ * the line). Where two legs of the route pass close together, the one the walker is on wins (task 93).
+ */
+export const ALONG_COST = 0.25
+
+function bestSnap(track: RouteTrack, p: LatLon, fromM: number, toM: number, nearM?: number): Snap | undefined {
   const { x: px, y: py } = track.projection.toXY(p)
   let best: Snap | undefined
   let bestD = Infinity
@@ -63,9 +86,11 @@ function bestSnap(track: RouteTrack, p: LatLon, fromM: number, toM: number): Sna
     const sx = a.x + t * vx
     const sy = a.y + t * vy
     const d = Math.hypot(px - sx, py - sy)
-    if (d < bestD) {
-      bestD = d
-      best = { point: track.projection.toLatLon(sx, sy), alongM: c0 + t * (c1 - c0), offsetM: d }
+    const alongM = c0 + t * (c1 - c0)
+    const cost = nearM === undefined ? d : d + ALONG_COST * Math.abs(alongM - nearM)
+    if (cost < bestD) {
+      bestD = cost
+      best = { point: track.projection.toLatLon(sx, sy), alongM, offsetM: d }
     }
   }
   if (!best && track.points.length === 1) {

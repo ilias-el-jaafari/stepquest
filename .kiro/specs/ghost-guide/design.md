@@ -5,10 +5,10 @@
 | Module | Role |
 | --- | --- |
 | `src/ghost/art.ts` | The four sprites (`GHOST_FLOAT` ×2, `GHOST_HAPPY`, `GHOST_BOO`), `ghostSprite(pose, phase)`, `ghostPhase`, `ghostBob` (0 when reduced). |
-| `src/ghost/pacer.ts` | Pure pacer: `paceFor`, `PacerPlan` (rate, anchor, pause, route offset), `pacerDistanceM`, `pacerAlongM`, `ghostAlongM` (+6 m lead), `rebasePacer`, `pacerGapM`, `nextPacerStatus` (hysteresis). |
-| `src/ghost/director.ts` | Pure choice of lines: `checkpointLine`, `finishLine`, `NIGHT_LINES`, `shouldScare`. Lines are dictionary keys without placeholders. |
+| `src/ghost/pacer.ts` | Pure pacer: `paceFor`, `PacerPlan` (rate, anchor, pause, route offset), `pacerDistanceM`, `pacerAlongM`, `ghostAlongM` (the drawn place = `pacerAlongM`, 6 m head start), `rebasePacer`, `pacerGapM`, `nextPacerStatus` (hysteresis). |
+| `src/ghost/director.ts` | Pure choice of lines: `checkpointLine`, `finishLine`, `NIGHT_LINES`, `shouldScare`, `overtakeLine`, `overtakeCheer`. Lines are dictionary keys without placeholders. |
 | `src/render/routeWalker.ts` | `RouteLine` (route polyline in tile units with metres, `pointAt`, `project`) and `RouteWalker` (hero progress). Used by the overlay for the hero and the ghost. |
-| `src/render/overlayLayer.ts` | Places the hero through `RouteWalker`, draws the ghost (cached sprite canvases, one glow, mirror when heading left). `QuestOverlay` gains `simMps`, `offRoute`, `ghost {plan, pose}`. |
+| `src/render/overlayLayer.ts` | Places the hero through `RouteWalker`, draws the ghost (cached sprite canvases, one glow, mirror when heading left). `QuestOverlay` gains `simMps`, `offRoute`; the ghost `{plan, pose}` comes separately through `setGhost` (task 94). |
 | `src/ui/useGhost.ts` | Hook: plan state and pauses, 500 ms status tick with hysteresis, line queue (gems, night scare). |
 | `src/ui/GhostHud.tsx` | Chip at the top of the bottom stats card (status, gap) plus the always-present `sr-only` live region. |
 | `Onboarding.tsx`, `SummaryScreen.tsx`, `PlannerPanel.tsx` | Host, finish guest, and the "Ghost pace" line. |
@@ -17,11 +17,15 @@
 
 `target(t) = paceMps × elapsed(t)`, `elapsed = anchorElapsed + (t − anchor) × rate` (frozen while `pausedAt`). The frame clock is `performance.now()`, the same one the overlay reads, so the HUD status and the drawn ghost agree. `rate` is the simulator's `timeScale` (1 for a real walk), so at ×20 the ghost walks 20 times faster, like the hero.
 
-On the route: `along = target − offsetM`, clamped to `[0, routeM]`. A reroute starts a new route whose progress restarts near 0; `rebasePacer` adds `heroAlongBefore − heroAlongAfter` to `offsetM` so the gap is unchanged.
+On the route (`pacerAlongM`, task 94): `along = clamp(GHOST_LEAD_M + target − offsetM, 0, routeM)`. It reads the plan and the clock only, never the hero, so Wisp neither waits nor jumps; the 6 m is a constant head start, not a lead over the hero. The overlay draws Wisp at exactly that place (`ghostAlongM` = `pacerAlongM`), behind the hero when the hero is faster. A reroute starts a new route whose progress restarts near 0; `rebasePacer` adds `heroAlongBefore − heroAlongAfter` to `offsetM` so the gap is unchanged. The demo's `gapScript` is a function of elapsed time too.
 
-Status: `gap = heroAlong − along`. `nextPacerStatus(prev, gap, elapsed)`: `warmup` under 15 s; `ahead` at gap ≥ 30; `behind` at ≤ −30; from `ahead`/`behind` it returns to `on` only inside ±12.
+Status: `gap = heroAlong − along`, with `heroAlong` read from the map (`MapRenderer.heroAlongM`, through `MapView`'s `heroProbe`), so the chip matches the picture; `quest.alongM` when the hero is off the line. `nextPacerStatus(prev, gap, elapsed)`: `warmup` under 15 s; `ahead` at gap ≥ 12; `behind` at ≤ −12; from `ahead`/`behind` it returns to `on` only inside ±8. `GhostHud` shows `ghost.pace.ahead {m}`, `ghost.pace.behind {m}` or `ghost.pace.on`.
 
-The ghost is drawn at `along + 6 m`. The lead is only visual: the status uses the exact pace point.
+Overtake (G10): `overtakeCheer(prev, next, cheered)` in `director.ts` is true on the first change to `ahead` from any other status; `useGhost` keeps it pending while another line shows and then says `ghost.overtake` once.
+
+## Hero and ghost are separate (task 94, G9)
+
+`QuestOverlay` holds only the hero (fix, progress, simulator pace, off-route). Wisp goes through `MapView`'s `ghost` prop to `MapRenderer.setGhost` → `OverlayLayer.setGhost`, which only stores it and asks for a frame. `OverlayLayer.setQuest` re-aims the glide (`WalkerMotion.moveTo`) and observes progress only when the fix (player position or progress) really changed, so a re-render, a streamed frame or anything on Wisp's side cannot reset the hero.
 
 ## Performance
 
@@ -40,3 +44,6 @@ The existing three-screen modal keeps its keys (`onboarding.1..3.*`), now in Wis
 - `ui/Onboarding.test.tsx`, `AppOnboarding.test.tsx`: the intro, the stored flag, replay from Settings. `SummaryScreen.test.tsx`: spin, sparkles, caption, reduced motion.
 - `render/ghostOverlay.test.ts`: the ghost changes the frame, is deterministic, moves with the clock; the simulated hero keeps its pace on the overlay.
 - `i18n/*`: key parity, placeholders, unused keys and banned phrases cover the new copy.
+- `ghost/pacer.property.test.ts` (task 94): Wisp's place is monotonic in time, clamped to the route and independent of the hero; status thresholds with hysteresis.
+- `ghost/director.test.ts`: the overtake cheer fires once. `ui/useGhost.test.tsx`: the overtake line once, after a line already showing, and gem lines while Wisp is behind.
+- `render/heroNotGated.test.ts` (task 94): a hero faster and slower than 5 km/h advances with every step through the overtake while Wisp's pose and plan change; a same-fix update does not re-aim the glide.

@@ -50,3 +50,15 @@ Total to the summary: about 72 s.
 
 - `src/demo/script.test.ts`: URL parsing, timeline order and determinism, time warp per distance, clock interpolation (ends, monotone, clamped, NaN), fixed day in UTC, lighting from afternoon to lamps on, camera blend (ends, plateau, bounded, no jumps), `shotAt` ends and clamps.
 - `src/AppDemo.test.tsx`: the whole run in the app with `fetch` failing (the walk compressed to 4 s): no onboarding, Spanish from `lang=es`, quest starts by itself, a tap stops `autoShot` while the walk continues, all gems collected, summary "complete", clock monotone up to 22:30, no fetch, streaming disabled, nothing saved, saved settings and language untouched; reduced motion: no `autoShot`; a normal visit shows the onboarding and streams as before.
+
+## The walker takes every turn (task 93, requirement D9)
+
+Root cause: two nearest-segment projections that look 400 m ahead with no limit on how far a walker could have gone. `snapToRoute` (quest progress, every fix) and `RouteLine.project` (shown hero with real GPS) picked a later leg at U-turns, zig-zags and junctions visited twice; in a simulation `RouteWalker.observe` then placed the hero at the jump (`SIM_JUMP_M`, 60 m), so it skipped the turn.
+
+Fix:
+
+- `RouteWalker` (simulation): progress is `s += simMps × dt`, capped at the newest observed progress plus the lead (unchanged). An observed jump only raises the cap; the hero walks there along the line, so it passes every corner. The first observation of a line still places it (resume, reroute: `setLine` starts a new line).
+- `RouteWalker` (real GPS): the glide is projected only up to the newest observed progress plus `REAL_LEAD_M` (25 m), so the shown hero can never get ahead of the quest's own (plausible) progress.
+- `snapToRoute(track, p, near, behind, ahead)` is called by `applyFix` with `ahead = plausibleAheadM(sinceLastS, accuracy)` (quest 6i), and the quest's `alongM` never decreases.
+
+Tests: `quest/cornerTurn.test.ts` (L, U, zig-zag with and without noise: the drawn walker stays on the polyline, its path length equals the route length, every fix's progress advance is plausible, the finish still needs 90 % and 50 %) and `quest/cornerTurn.property.test.ts` (fast-check over random polylines with sharp turns).

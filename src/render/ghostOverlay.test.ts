@@ -3,7 +3,7 @@ import { startPacer, paceFor } from '../ghost/pacer.ts'
 import { loadDemoOsm } from '../osm/demo.ts'
 import { cumulativeDistances } from '../routing/checkpoints.ts'
 import { buildTileGrid } from '../tiles/rasterize.ts'
-import { MapRenderer, type QuestOverlay, type RouteShape } from './MapRenderer.ts'
+import { MapRenderer, type GhostOverlay, type QuestOverlay, type RouteShape } from './MapRenderer.ts'
 import { OverlayLayer } from './overlayLayer.ts'
 import type { LightingLayer } from './lightingLayer.ts'
 import { installSoftCanvas, SoftCanvas } from './testing/softCanvas.ts'
@@ -34,9 +34,12 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const base = (extra: Partial<QuestOverlay>): QuestOverlay => ({ player: pts[0], accuracyM: undefined, collected: 0, alongM: 0, ...extra })
+/** The hero, plus Wisp for `frame` (which hands Wisp to the renderer on its own, task 94). */
+type Scene = QuestOverlay & { ghost?: GhostOverlay }
+const base = (extra: Partial<Scene>): Scene => ({ player: pts[0], accuracyM: undefined, collected: 0, alongM: 0, ...extra })
 
-function frame(quest: QuestOverlay, bubble?: string): string {
+function frame(scene: Scene, bubble?: string): string {
+  const { ghost, ...quest } = scene
   const canvas = new SoftCanvas(10, 10)
   canvas.clientWidth = 240
   canvas.clientHeight = 180
@@ -45,6 +48,7 @@ function frame(quest: QuestOverlay, bubble?: string): string {
   r.centerOn(pts[0]!, 24)
   r.setRoute(route)
   r.setQuest(quest)
+  r.setGhost(ghost)
   if (bubble) r.setBubble(bubble)
   r.render()
   r.dispose()

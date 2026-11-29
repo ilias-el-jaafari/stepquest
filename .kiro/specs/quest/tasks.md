@@ -112,3 +112,8 @@ Findings and rationale: see "Architecture review (Nov 2026)" in [design.md](desi
 ## One gem count (task 91.3)
 
 - [x] 91.3 The start bubble said 4 gems while the HUD said 0/5: the bubble left the flag out. `quest/gems.ts` `gemTotal` (the flag is the last gem, so the total is the checkpoint count) now feeds the start lines (`ui/questCopy.ts`), HUD and summary (`questStats`), pickup dialogue, voice callouts, route-ready line and result box. Copy EN/ES says "the last one is the flag"; the result label reads "Gems". Test: `quest/gems.test.ts` (property over route sizes, both languages).
+
+## Progress cannot skip a leg (task 93, requirement 6i)
+
+- [x] 93.4 `plausibleAheadM` window in `applyFix`, non-decreasing `alongM`, real-GPS hero projection capped at the progress plus 25 m; tests on U-turn and zig-zag traces with noise (see [demo-mode tasks](../demo-mode/tasks.md) 93)
+  - _Requirements: 6i.1 to 6i.4, demo-mode D9_

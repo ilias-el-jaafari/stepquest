@@ -9,8 +9,9 @@ StepQuest gets a small original pixel ghost, **Wisp**. It hosts the first-run in
 ## Glossary
 
 - **Wisp**: the ghost guide (our own design, see `visual-style.md`).
-- **Pace point**: the place on the route a walker at the target pace would have reached, `pace × elapsed`.
-- **Gap**: hero progress along the route minus the pace point, metres (positive = hero ahead).
+- **Pace point**: Wisp's place on the route, a pure function of the pacer clock: `6 m + pace × elapsed`, clamped to the route (a constant 6 m head start so Wisp is not hidden under the hero at the start). It never depends on where the hero is.
+- **Gap**: hero progress along the route minus the pace point, metres (positive = hero ahead of Wisp).
+- **Hero** (the player's character): the walker sprite; it moves only with the player's steps (real GPS fixes or the simulator).
 - **Pacer clock**: elapsed quest time, at the simulator's time scale in simulated walks, frozen while paused.
 
 ## Requirements
@@ -49,11 +50,31 @@ StepQuest gets a small original pixel ghost, **Wisp**. It hosts the first-run in
 
 1. THE SYSTEM SHALL compute the target pace as 5.0 km/h by default (about 110 steps a minute at a 0.75 m stride, scaled by the stride setting), or distance over the suggested duration when a duration is given, kept between 3 and 7 km/h.
 2. THE SYSTEM SHALL show the pace in the planner summary once a route is ready ("Ghost pace: 5.0 km/h · ~110 steps/min" / "Ritmo fantasma: 5,0 km/h · ~110 pasos/min"), with the steps per minute rounded to 5.
-3. WHILE a quest runs, THE SYSTEM SHALL draw Wisp on the planned route at `pace × elapsed` plus a lead of 6 m (so it is never hidden under the hero and shows next to it from the first second), mirrored when it heads left, never past the finish, never going back along the route.
+3. WHILE a quest runs, THE SYSTEM SHALL draw Wisp on the planned route at the pace point (`6 m + pace × elapsed`, clamped to `[0, route length]`), mirrored when it heads left, never past the finish, never going back along the route. Wisp's place SHALL be a function of the pacer clock only: Wisp SHALL NOT wait for the hero, slow down for it or jump ahead of it. WHILE the hero is ahead, Wisp SHALL keep walking at its pace behind the hero and SHALL be drawn there, on the route.
 4. THE SYSTEM SHALL run the pacer clock at the simulator's time scale in simulated walks and in the demo, and SHALL freeze it while the page is hidden, before the first fix of a real walk and once the quest is finished. A resumed quest starts with Wisp where the hero is. When the rest of the route is recalculated, Wisp keeps its gap to the hero.
-5. THE SYSTEM SHALL show the status as a chip with Wisp's face at the top of the bottom stats card (always on screen, folded or open, never over the map buttons or under a dialogue box), with the gap under it once the warm-up is over and the gap is 5 m or more ("Wisp is 25 m ahead of you" / "You are 25 m ahead of Wisp"; Spanish "Wisp va 25 m por delante" / "Vas 25 m por delante de Wisp"), and in a polite live region: "You are ahead of the ghost!", "Keeping the ghost's pace" or "Falling behind... the ghost is waiting for you!" (Spanish: "Vas por delante del fantasma", "Al ritmo del fantasma", "Te estás quedando atrás… ¡el fantasma te espera!").
-6. THE SYSTEM SHALL change the status with hysteresis: to ahead or behind when the gap passes ±30 m, back to "on pace" only inside ±12 m, and keep quiet during the first 15 s. A line Wisp says (G3, G5) wins over the status while it shows.
+5. THE SYSTEM SHALL show the status as a chip with Wisp's face at the top of the bottom stats card (always on screen, folded or open, never over the map buttons or under a dialogue box), and the same words in a polite live region: hero ahead "Ahead of the ghost · +25 m Nice pace!" (Spanish "Vas por delante del fantasma · +25 m ¡Buen ritmo!"), hero behind "Wisp is 25 m ahead" ("Wisp va 25 m por delante"), about level "Keeping pace with the ghost" ("Al ritmo del fantasma"). The number is the gap in whole metres, measured from the hero as the map shows it (the quest's own progress trails the smoothed fixes by several metres, which made the chip say "Wisp is 14 m ahead" while both walked together in a simulation); the quest progress is used only while the hero is drawn off the line.
+6. THE SYSTEM SHALL change the status with hysteresis around ±10 m: to ahead or behind when the gap reaches ±12 m, back to "on pace" only inside ±8 m, and keep quiet during the first 15 s. A line Wisp says (G3, G5, G9, G10) wins over the status while it shows.
 7. THE SYSTEM SHALL work in the simulator and in the demo run (`?demo=1`): the hero and Wisp are both on screen from the first seconds.
+
+### Requirement G9 (task 94): The hero never waits for Wisp
+
+**User Story:** As a walker faster than the ghost, I want my character to keep walking with me when I pass Wisp, so that the map shows where I really am.
+
+Root cause (field test, task 94): Wisp's plan and pose were part of the hero's `QuestOverlay`. Every change on Wisp's side (a line it says changes its pose, the pacer pausing, resuming or being rebased) built a new overlay, and `OverlayLayer.setQuest` treated it as a new GPS fix of the hero: `WalkerMotion.moveTo(same fix)` cut the measured speed by 60 % and moved the glide target back to the last fix, so the projected progress fell behind the shown one and `RouteWalker` (never back within 15 m) held the hero still until a later fix got ahead again. With the overtake line of G10 this happens exactly when the hero passes Wisp.
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL move the hero only with the player's steps (real GPS fixes, or the simulator's walk); Wisp's place, pose, lines and status SHALL NOT clamp, gate, slow, pause or reset the hero.
+2. THE SYSTEM SHALL pass Wisp to the map separately from the hero (`MapView` prop `ghost`, `MapRenderer.setGhost`), and a hero update that carries the same fix SHALL NOT re-aim the hero's glide.
+3. WHEN the hero overtakes Wisp, faster or slower than 5 km/h, THE SYSTEM SHALL keep the hero's progress increasing with every step, with no stall at or after the overtake.
+
+### Requirement G10 (task 94): Wisp cheers when the hero overtakes it
+
+#### Acceptance Criteria
+
+1. WHEN the status changes to "ahead" for the first time in a quest (from "on pace", "behind", or the warm-up: Wisp starts 6 m ahead, so the hero has passed it), THE SYSTEM SHALL have Wisp say one short cheerful line ("You passed me! What legs!" / "¡Me has adelantado! Qué piernas."), once per quest, whatever the status does later.
+2. WHEN another line is showing at that moment, THE SYSTEM SHALL say the overtake line once that line has ended (it SHALL NOT cut it short).
+3. THE SYSTEM SHALL keep gem comments, the night scare and the sight lines working while Wisp is behind the hero.
 
 ### Requirement G7: Accessibility
 

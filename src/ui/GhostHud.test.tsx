@@ -1,7 +1,6 @@
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { en } from '../i18n/en.ts'
 import { es } from '../i18n/es.ts'
 import { I18nProvider } from '../i18n/index.ts'
 import { GhostHud } from './GhostHud.tsx'
@@ -39,14 +38,30 @@ const live = () => host.querySelector('[data-testid="ghost-live"]')!
 const say = (key: GhostSay['key'], pose: GhostSay['pose'] = 'float'): GhostSay => ({ key, pose, ms: 1000, id: 1 })
 
 describe('GhostHud', () => {
-  it('announces the pace status politely, in both languages', async () => {
-    await show({ say: undefined, status: 'behind' })
+  it('announces the pace status politely, with the gap, in both languages (task 94)', async () => {
+    const chip = () => host.querySelector('.ghost-text')!.textContent
+    await show({ say: undefined, status: 'behind', gapM: -25 })
     expect(live().getAttribute('aria-live')).toBe('polite')
-    expect(live().textContent).toBe(en['ghost.pace.behind'])
-    await show({ say: undefined, status: 'ahead' }, 'es')
-    expect(live().textContent).toBe('Vas por delante del fantasma')
-    await show({ say: undefined, status: 'on' }, 'es')
-    expect(live().textContent).toBe('Al ritmo del fantasma')
+    expect(chip()).toBe('Wisp is 25 m ahead')
+    expect(live().textContent).toBe('Wisp is 25 m ahead')
+    await show({ say: undefined, status: 'ahead', gapM: 31 }, 'es')
+    expect(chip()).toBe('Vas por delante del fantasma · +31 m ¡Buen ritmo!')
+    await show({ say: undefined, status: 'ahead', gapM: 31 })
+    expect(chip()).toBe('Ahead of the ghost · +31 m Nice pace!')
+    await show({ say: undefined, status: 'on', gapM: 3 }, 'es')
+    expect(chip()).toBe('Al ritmo del fantasma')
+    await show({ say: undefined, status: 'on', gapM: -3 })
+    expect(chip()).toBe('Keeping pace with the ghost')
+  })
+
+  it('keeps the live region on the status words: a new gap alone is not announced again', async () => {
+    await show({ say: undefined, status: 'ahead', gapM: 14 })
+    expect(live().textContent).toBe('Ahead of the ghost · +14 m Nice pace!')
+    await show({ say: undefined, status: 'ahead', gapM: 19 })
+    expect(host.querySelector('.ghost-text')!.textContent).toBe('Ahead of the ghost · +19 m Nice pace!')
+    expect(live().textContent).toBe('Ahead of the ghost · +14 m Nice pace!')
+    await show({ say: undefined, status: 'on', gapM: 2 })
+    expect(live().textContent).toBe('Keeping pace with the ghost')
   })
 
   it('is quiet in the warm-up but keeps the live region', async () => {
@@ -62,17 +77,5 @@ describe('GhostHud', () => {
     await show({ say: say('ghost.lit'), status: 'on' }, 'es')
     expect(live().textContent).toBe('Por aquí hay farolas.')
     expect(host.querySelector('.ghost-face')!.className).not.toContain('pop')
-  })
-
-  it('shows the gap to the ghost under the status once the warm-up is over', async () => {
-    const gap = () => host.querySelector('[data-testid="ghost-gap"]')?.textContent
-    await show({ say: undefined, status: 'behind', gapM: -25 }, 'es')
-    expect(gap()).toBe('Wisp va 25 m por delante')
-    await show({ say: undefined, status: 'ahead', gapM: 31 }, 'es')
-    expect(gap()).toBe('Vas 31 m por delante de Wisp')
-    await show({ say: undefined, status: 'on', gapM: 3 }, 'es')
-    expect(gap()).toBeUndefined()
-    await show({ say: undefined, status: 'warmup', gapM: -40 }, 'es')
-    expect(gap()).toBeUndefined()
   })
 })

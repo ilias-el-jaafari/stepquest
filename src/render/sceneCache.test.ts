@@ -31,7 +31,8 @@ const route: RouteShape = {
   points: [at(300, 200), at(310, 200), at(320, 205)],
   checkpoints: [{ index: 1, point: at(310, 200), distanceM: 50, isFinish: true }],
 }
-const quest = (x: number, y: number): QuestOverlay => ({ player: at(x, y), accuracyM: undefined, collected: 0, alongM: 0 })
+/** The quest reports the fix's progress along the first leg (y = 200, 5 m a tile), as `applyFix` does. */
+const quest = (x: number, y: number): QuestOverlay => ({ player: at(x, y), accuracyM: undefined, collected: 0, alongM: Math.max(0, (x - 300) * 5) })
 
 let clock = 1000
 

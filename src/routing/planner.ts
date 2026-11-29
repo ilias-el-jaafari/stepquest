@@ -19,8 +19,9 @@ export type { InfeasibleReason, PlanResult, Route, RouteMode, RouteRequest } fro
  *
  * - `MAX_SNAP_M` (150 m, here): a tapped start/finish farther than this from the
  *   walkable network is "unreachable".
- * - `snapToRoute` window (`src/quest/snap.ts`, 60 m behind / 400 m ahead of the last position):
- *   where along the planned route a GPS fix may snap.
+ * - `snapToRoute` window (`src/quest/snap.ts`, 60 m behind / `plausibleAheadM` ahead of the last
+ *   position, at least 40 m, more after a long gap between fixes): where along the planned route a GPS
+ *   fix may snap (quest requirement 6i).
  * - `offRouteM` (40 m, `src/quest/quest.ts`): the fix is off the route beyond this.
  * - `decideM` (20 m, same file): walking this far off the line decides "toward" or "away".
  * - `retryM` (80 m, same file): walking needed before a failed reroute is retried.

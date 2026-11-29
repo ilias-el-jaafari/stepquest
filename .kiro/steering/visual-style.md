@@ -22,7 +22,7 @@ A handheld-RPG overworld, in the spirit of Game Boy Color / Game Boy Advance era
 - A small rounded sheet ghost, 16×16, our own design: a domed head with a tiny tuft, a wavy two-frame hem, two separate 2×2 ink eyes, a pink blush on each cheek, a one-pixel mouth below, a gold lantern held on its right (mirrored when it walks left). Nothing from any other game's ghosts. On the map it is drawn 1.5 times the size of a tile sprite with a faint glow at night.
 - Colours (`src/ghost/art.ts`): ink `#1b1a2e` outline and eyes, sheet `#e9e4ff`, highlight `#ffffff`, shade `#bdb2ee`, blush `#ff8fa3`, lantern gold `#ffd84a`.
 - Frames: float (hem wave every 320 ms), happy (arched eyes, finish), boo (open mouth, night scare). It bobs one art pixel in four steps.
-- It floats 6 m ahead of the pace point on the route, under the hero in draw order, with a warm lantern glow at night. HUD bubble: paper fill, ink outline, 8 px Press Start 2P, the ghost's face on its left.
+- It floats on the route at its pace point (6 m head start plus pace × time), behind the hero when the player is faster, drawn after the hero so it is never hidden, with a warm lantern glow at night. HUD bubble: paper fill, ink outline, 8 px Press Start 2P, the ghost's face on its left.
 - Motion is a pop (0.45 s, 3 steps) for "Boo!", a spin and three twinkling sparkles at the finish. Reduced motion removes all of it; only the walk along the route remains. Never a jump-scare. The scare has a soft "¡Bu!" jingle (see Sound below), never a loud or sudden sound.
 
 ## Sound (chiptune spec)

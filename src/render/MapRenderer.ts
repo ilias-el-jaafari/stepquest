@@ -8,7 +8,7 @@ import { isMapSource, staticSource, type MapSource } from './mapSource.ts'
 import { ChunkLayer } from './chunkLayer.ts'
 import { shotAt } from '../demo/camera.ts'
 import type { Lighting } from './daylight.ts'
-import { OverlayLayer, type Markers, type QuestOverlay, type RouteShape } from './overlayLayer.ts'
+import { OverlayLayer, type GhostOverlay, type Markers, type QuestOverlay, type RouteShape } from './overlayLayer.ts'
 import { LightingLayer } from './lightingLayer.ts'
 import { DecorLayer } from './decorLayer.ts'
 import { SightLayer } from './sightLayer.ts'
@@ -25,7 +25,7 @@ import type { View } from './view.ts'
 
 export { DETAIL_ZOOM, FAR_ZOOM, ZOOM_LEVELS }
 export { CHUNK_BUDGET_MS, PREFETCH_MARGIN, WATER_FRAME_MS, WATER_FRAMES, waterFrame } from './chunkLayer.ts'
-export type { Markers, QuestOverlay, RouteShape }
+export type { GhostOverlay, Markers, QuestOverlay, RouteShape }
 
 /** Device px kept around the screen in the cached scene, a multiple of 32 so patterns keep their phase. */
 const SCENE_STEP = 32
@@ -288,6 +288,17 @@ export class MapRenderer {
   setQuest(quest: QuestOverlay | undefined): void {
     this.overlay.setQuest(quest)
     this.questFloor = quest !== undefined
+    this.requestRender()
+  }
+
+  /** The hero's shown progress along the route at `now`, metres (undefined outside a quest or off the line). */
+  heroAlongM(now: number): number | undefined {
+    return this.overlay.heroAlongM(now)
+  }
+
+  /** Wisp, the pacer (kept apart from the hero, ghost-guide G9). */
+  setGhost(ghost: GhostOverlay | undefined): void {
+    this.overlay.setGhost(ghost)
     this.requestRender()
   }
 

@@ -42,3 +42,16 @@
 ## Polish from browser review (sight mentions)
 
 - [x] 91.4 Wisp's sight mention radius is 35 m (`PASS_M`); the draw radius stays 50 m. See the [landmarks tasks](../landmarks/tasks.md).
+
+## Field test: the hero waited for Wisp (task 94)
+
+- [x] 94.1 Spec: G6.3, G6.5, G6.6 amended, G9 and G10, design "Hero and ghost are separate", copy-voice table
+- [x] 94.2 Failing tests first: hero faster and slower than 5 km/h through the overtake with Wisp's pose and plan changing (`render/heroNotGated.test.ts`); pacer properties (pure in time, clamped, independent of the hero); thresholds; overtake once
+  - _Requirements: G6.3, G6.6, G9.3, G10.1_
+- [x] 94.3 Root cause fix: Wisp out of `QuestOverlay` (`MapView` `ghost` prop, `MapRenderer.setGhost`, `OverlayLayer.setGhost`); `setQuest` re-aims the glide only on a new fix
+  - _Requirements: G9.1, G9.2_
+- [x] 94.4 Pace point `6 m + pace × elapsed` drawn as is; thresholds ±12/±8; chip copy `ghost.pace.*` with `{m}` (EN/ES), `ghost.gap*` removed; `ghost.overtake` line once, deferred behind a showing line
+  - _Requirements: G6.3, G6.5, G6.6, G10_
+- [x] 94.5 The chip's gap is measured from the hero the map shows (`MapRenderer.heroAlongM`, `heroProbe`): with the quest's trailing progress it said "Wisp is 14 m ahead" while both walked together in the simulator
+  - _Requirements: G6.5_
+- [x] 94.6 `npm test`, `npx tsc -b`, `npm run lint`, `npm run build`; J1 shots (`J1-demo-turn-es-390x844.png`, `J1-ghost-behind-es-390x844.png`), perf `J1-night`

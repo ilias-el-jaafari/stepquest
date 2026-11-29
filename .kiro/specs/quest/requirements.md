@@ -101,10 +101,23 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 #### Acceptance Criteria
 
 1. WHILE a quest runs on the simulator or the demo, THE SYSTEM SHALL move the hero along the planned route polyline at the constant pace of the simulator (walking speed × time scale), on the frame clock, whatever the fix times, GPS noise or frame times: every frame advances by `speed × dt` within ±10 %, except at a deliberate stop at the end of the route.
-2. THE SYSTEM SHALL use fixes in a simulation only to limit how far the hero may run ahead of the newest fix (20 m plus 1.5 s of walking) and to place it after a jump of more than 60 m (a resume or a reroute); a late or noisy fix SHALL NOT speed it up, slow it down or move it back.
+2. THE SYSTEM SHALL use fixes in a simulation only to limit how far the hero may run ahead of the newest fix (20 m plus 1.5 s of walking); a resume or a reroute starts a new line and places the hero at its first fix. A late, noisy or far-ahead fix SHALL NOT speed it up, slow it down, move it back or place it ahead (task 93: placing it at a jump made it skip turns, demo-mode D9).
 3. WHILE a real GPS quest runs, THE SYSTEM SHALL keep the dead-reckoning glide of requirement 6f, project the glide position onto the route and show route progress that never decreases. A reading behind the shown progress by up to 15 m SHALL be ignored; when the walker truly goes back further, the hero SHALL follow 15 m behind without a jump.
 4. WHILE the walker is off the route line (`offRoute`), THE SYSTEM SHALL draw the hero at the glide position, as before.
 5. THE SYSTEM SHALL cover requirements 1 to 3 with property tests at ×1, ×5 and ×20 with irregular frame times and noisy fixes.
+
+### Requirement 6i (task 93): Progress cannot skip a leg of the route
+
+**User Story:** As a walker on a route that turns back on itself (a U-turn, a zig-zag, a junction passed twice), I want my progress to follow the way I really walk, so that gems, steps and the finish are not counted early.
+
+Audit (task 93): the real-GPS path had the same fault as the simulator. `applyFix` snapped each fix to the nearest segment up to 400 m ahead, so a noisy fix near the return leg of a U-turn moved `alongM` hundreds of metres ahead (and back again on the next fix); gems on the skipped stretch could be "passed" and the shown hero followed the jump.
+
+#### Acceptance Criteria
+
+1. WHEN a fix is snapped to the route, THE SYSTEM SHALL look ahead of the last progress no further than a walker could plausibly have gone since the previous fix: `max(40 m, 3 m/s × seconds since the previous fix + 2 × accuracy)` (`plausibleAheadM`), and 60 m behind as before. Only when nothing in that window lies within 60 m of the fix SHALL the whole route be searched (a walker who really took another way).
+2. THE SYSTEM SHALL keep the quest's progress along the route (`alongM`) non-decreasing.
+3. WHILE a real GPS quest runs, THE SYSTEM SHALL project the shown hero only up to the quest's progress plus 25 m, so the hero never runs ahead of the counted progress.
+4. THE SYSTEM SHALL keep gem pickup, the odometer and the arrival rule (6h) unchanged otherwise.
 
 ### Requirement 6h (task 85): Arrival counts only after the route was walked
 

@@ -76,3 +76,17 @@ Related: [quest](../quest/requirements.md) (simulation, summary, requirement 6d)
 1. WHILE the demo run (`?demo=1`) plays, THE SYSTEM SHALL draw Wisp on the route a few metres ahead of the hero from the first frame, walking at the pace of requirement G6 at the demo's time scale, so the pair stays together on screen.
 2. THE SYSTEM SHALL script the demo's pacer gap (`DEMO_GAP_KEYS`, a `gapScript` on the pacer plan, the real pacer untouched) so that every status shows: Wisp starts 34 m ahead ("behind" from the first second), the hero has caught up by 10 s ("on pace"), later the gap grows to 38 m ("ahead", about 32 s) and settles back near the end. The hero's own speed stays constant; the ghost's pace changes relative to it and never goes backwards.
 3. THE SYSTEM SHALL let the night scare of requirement G5 play once when the demo's day cycle reaches dusk. The demo's HUD otherwise stays as in D7.
+
+### Requirement D9 (task 93): The simulated walker takes every turn
+
+**User Story:** As someone testing a route with the simulator or watching the demo, I want the walker to walk every metre of the planned route, so that it covers the same steps as Wisp and never cuts a corner.
+
+Root cause (field test, task 93): the simulated walker itself (`SimWalker`) moves by arc length, but its fixes go through `snapToRoute`, the nearest segment in a window of 60 m behind and 400 m ahead of the last progress. At a U-turn, a zig-zag or a junction the route passes twice, a later leg can be the nearest one, so `quest.alongM` jumped ahead (465 m on a U-turn 8 m wide with 4 m of noise), and `RouteWalker` then placed the hero at that jump (`SIM_JUMP_M`). The hero skipped the turn and the walk counted fewer steps than the route.
+
+#### Acceptance Criteria
+
+1. WHILE a quest runs on the simulator or in the demo, THE SYSTEM SHALL move the shown walker strictly by route progress (arc length along the planned polyline) at the simulator's constant pace, and SHALL NOT place it by the nearest point, the nearest vertex or the nearest later segment of the route.
+2. WHEN a fix of a simulated walk reports progress far ahead of the shown walker, THE SYSTEM SHALL only raise the limit of how far the walker may run (quest 6g.2), and SHALL NOT move the walker there; the walker SHALL take every turn on the way.
+3. THE SYSTEM SHALL keep the walker on the route polyline within 0.5 m at every frame, and the length of its drawn path SHALL equal the route length within 2 % at the end of the walk (L, U and zig-zag routes, and random polylines with sharp turns).
+4. THE SYSTEM SHALL keep the constant pace, the no-backtracking rule (quest 6g) and the arrival rule (progress ≥ 90 % and odometer ≥ 50 % of the route, quest 6h).
+5. THE SYSTEM SHALL compute the quest's progress for simulated and real fixes with the plausible window of quest requirement 6i, so a fix cannot move progress to a later leg of the route.

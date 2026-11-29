@@ -27,8 +27,8 @@ let root: Root
 let out: ReturnType<typeof useGhost> | undefined
 let now = 0
 
-function Probe(p: { quest: QuestState; pickup?: Pickup; phase: Phase; sights?: readonly SightMark[] }) {
-  const g = useGhost({ quest: p.quest, pickup: p.pickup, phase: p.phase, seed: 3, sights: p.sights })
+function Probe(p: { quest: QuestState; pickup?: Pickup; phase: Phase; sights?: readonly SightMark[]; heroProbe?: { current: (() => number | undefined) | undefined } }) {
+  const g = useGhost({ quest: p.quest, pickup: p.pickup, phase: p.phase, seed: 3, sights: p.sights, heroProbe: p.heroProbe })
   useEffect(() => {
     out = g
   })
@@ -123,6 +123,76 @@ describe('useGhost', () => {
   })
 })
 
+describe('useGhost: overtaking Wisp (task 94, G10)', () => {
+  /** A hero `aheadM` metres past Wisp's place after `ms` of the quest (Wisp: 6 m + 5 km/h × elapsed). */
+  const heroAt = (ms: number, aheadM: number): QuestState => ({ ...sim(), alongM: 6 + (5 / 3.6) * (ms / 1000) + aheadM })
+
+  it('says "ahead", cheers once on the overtake, and never again', async () => {
+    await render({ quest: sim(), phase: 'day' })
+    await tick(WARMUP_MS + 1000)
+    await render({ quest: heroAt(now, -2), phase: 'day' })
+    await tick(500)
+    expect(out!.status).toBe('on')
+    expect(out!.say).toBeUndefined()
+    // The hero passes Wisp.
+    await render({ quest: heroAt(now, 20), phase: 'day' })
+    await tick(500)
+    expect(out!.status).toBe('ahead')
+    expect(out!.gapM).toBeGreaterThan(12)
+    expect(out!.say?.key).toBe('ghost.overtake')
+    await tick(10_000)
+    expect(out!.say).toBeUndefined()
+    // Back level, then ahead again: no second cheer.
+    await render({ quest: heroAt(now, 0), phase: 'day' })
+    await tick(500)
+    expect(out!.status).toBe('on')
+    await render({ quest: heroAt(now, 30), phase: 'day' })
+    await tick(500)
+    expect(out!.status).toBe('ahead')
+    expect(out!.say).toBeUndefined()
+  })
+
+  it('waits for a showing line to end, then cheers', async () => {
+    await render({ quest: sim(), phase: 'day' })
+    await tick(WARMUP_MS + 1000)
+    await render({ quest: heroAt(now, 0), phase: 'dusk' })
+    expect(out!.say?.key).toBe('ghost.boo')
+    await render({ quest: heroAt(now, 25), phase: 'dusk' })
+    await tick(500)
+    expect(out!.status).toBe('ahead')
+    expect(out!.say?.key).not.toBe('ghost.overtake')
+    await tick(6000)
+    expect(out!.say?.key).toBe('ghost.overtake')
+  })
+
+  it('keeps commenting on gems while Wisp is behind the hero', async () => {
+    await render({ quest: sim(), phase: 'day' })
+    await tick(WARMUP_MS + 1000)
+    await render({ quest: heroAt(now, 40), phase: 'day' })
+    await tick(10_000)
+    expect(out!.status).toBe('ahead')
+    await render({ quest: heroAt(now, 40), phase: 'day', pickup: { n: 1, point: points[3]!, index: 1, total: 4 } })
+    expect(out!.say?.key).toMatch(/^ghost\.cp\./)
+  })
+})
+
+describe('useGhost: the gap matches the picture', () => {
+  it('measures the gap from the hero the map shows when it has one, else from the quest progress', async () => {
+    // The quest progress trails (smoothed fixes); the map shows the hero level with Wisp.
+    const probe: { current: (() => number | undefined) | undefined } = { current: undefined }
+    await render({ quest: sim(), phase: 'day', heroProbe: probe })
+    await tick(WARMUP_MS + 5000)
+    const wisp = 6 + (5 / 3.6) * (now / 1000)
+    probe.current = () => 6 + (5 / 3.6) * (now / 1000)
+    await render({ quest: { ...sim(), alongM: wisp - 15 }, phase: 'day', heroProbe: probe })
+    await tick(500)
+    expect(out!.status).toBe('on')
+    probe.current = () => undefined
+    await tick(500)
+    expect(out!.status).toBe('behind')
+  })
+})
+
 describe('useGhost: sights', () => {
   const near = destination(destination(origin, 90, 300), 0, 20)
   const far = destination(destination(origin, 90, 700), 0, 30)
@@ -133,7 +203,8 @@ describe('useGhost: sights', () => {
     ],
     points,
   )
-  const at = (alongM: number, simulated = true): QuestState => ({ ...sim(), alongM, simulated, player: destination(origin, 90, alongM) })
+  // Wisp runs at ×60 here, far ahead of the hero, so no overtake cheer mixes with the sight lines.
+  const at = (alongM: number, simulated = true): QuestState => ({ ...sim(), sim: { timeScale: 60, noiseM: 0 }, alongM, simulated, player: destination(origin, 90, alongM) })
 
   it('says one short line when the hero comes close, and only once per place', async () => {
     await render({ quest: at(0), phase: 'day', sights: marks })

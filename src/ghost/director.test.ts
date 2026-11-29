@@ -2,7 +2,8 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { en } from '../i18n/en.ts'
 import { es } from '../i18n/es.ts'
-import { checkpointLine, finishLine, NIGHT_LINES, shouldScare } from './director.ts'
+import { checkpointLine, finishLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare } from './director.ts'
+import type { PacerStatus } from './pacer.ts'
 
 describe('ghost director', () => {
   it('property: every checkpoint comment exists in English and Spanish and consecutive gems differ', () => {
@@ -39,5 +40,38 @@ describe('ghost director', () => {
     expect(NIGHT_LINES[0]!.pose).toBe('boo')
     expect(es['ghost.boo']).toBe('¡Bu!')
     expect(es['ghost.lit']).toContain('farolas')
+  })
+
+  it('cheers the overtake once per quest, on the first change to "ahead" (task 94, G10)', () => {
+    expect(overtakeLine()).toMatchObject({ key: 'ghost.overtake', pose: 'happy' })
+    expect(en['ghost.overtake']).toBe('You passed me! What legs!')
+    expect(es['ghost.overtake']).toBe('¡Me has adelantado! Qué piernas.')
+    expect(overtakeCheer('on', 'ahead', false)).toBe(true)
+    expect(overtakeCheer('behind', 'ahead', false)).toBe(true)
+    expect(overtakeCheer('ahead', 'ahead', false)).toBe(false)
+    expect(overtakeCheer('warmup', 'on', false)).toBe(false)
+    // Wisp starts 6 m ahead, so a hero ahead right after the warm-up has passed it too.
+    expect(overtakeCheer('warmup', 'ahead', false)).toBe(true)
+    expect(overtakeCheer('on', 'ahead', true)).toBe(false)
+  })
+
+  it('property: over any run of statuses the overtake cheer fires at most once, and once if the hero ever gets ahead', () => {
+    const status = fc.constantFrom<PacerStatus>('warmup', 'on', 'ahead', 'behind')
+    fc.assert(
+      fc.property(fc.array(status, { minLength: 1, maxLength: 200 }), (run) => {
+        let prev: PacerStatus = 'warmup'
+        let cheered = false
+        let n = 0
+        for (const next of run) {
+          if (overtakeCheer(prev, next, cheered)) {
+            cheered = true
+            n++
+          }
+          prev = next
+        }
+        expect(n).toBeLessThanOrEqual(1)
+        if (run.includes('ahead')) expect(n).toBe(1)
+      }),
+    )
   })
 })

@@ -6,8 +6,8 @@ export const BACK_TOLERANCE_M = 15
 export const SIM_LEAD_BASE_M = 20
 /** …plus this many seconds of walking. */
 export const SIM_LEAD_SECONDS = 1.5
-/** A fix this far ahead of the hero is a jump (resume, reroute), not lag: the hero is placed there. */
-export const SIM_JUMP_M = 60
+/** With real GPS the hero is projected no further than this beyond the quest's own progress (quest 6i.3). */
+export const REAL_LEAD_M = 25
 /** The walk cycle keeps going this long after the hero last advanced. */
 const MOVING_HOLD_MS = 350
 
@@ -80,6 +80,8 @@ export class RouteLine {
       const d = Math.hypot(p.x - (a.x + vx * k), p.y - (a.y + vy * k))
       if (d < best.offsetU) best = { alongM: (this.cum[i]! + k * Math.sqrt(len2)) * this.mPerU, offsetU: d }
     }
+    // A segment that starts inside the window may run past it: never answer beyond the window.
+    if (best.alongM > nearM + aheadM) best.alongM = nearM + aheadM
     return best
   }
 }
@@ -101,11 +103,14 @@ export type WalkerShown = {
  * line), so the hero can only move along the route and never sideways or back through noise.
  *
  * - **Simulation** (`simMps` set: the simulator's walking speed times its time scale, in real m/s): the
- *   hero advances at that constant pace on the frame clock, whatever the fix times or noise. A fix only
- *   limits how far ahead it may run (`SIM_LEAD_*`), places it after a jump (resume, reroute) and does
- *   not otherwise steer it. It stops at the end of the route.
+ *   hero advances at that constant pace on the frame clock, whatever the fix times or noise, strictly by
+ *   arc length along the line, so it takes every turn. A fix only limits how far ahead it may run
+ *   (`SIM_LEAD_*`); a fix far ahead raises that limit and the hero walks there, it is never placed there
+ *   (task 93: placing it made it skip turns). A resume or a reroute starts a new line, and the first fix
+ *   of a line places the hero. It stops at the end of the route.
  * - **Real GPS**: the dead-reckoned glide position (`WalkerMotion`) is projected onto the route and the
- *   shown progress is clamped to be non-decreasing. A reading behind the shown progress by up to
+ *   shown progress is clamped to be non-decreasing and to at most `REAL_LEAD_M` beyond the quest's
+ *   progress, so a later leg of the route near the glide cannot pull the hero ahead. A reading behind the shown progress by up to
  *   `BACK_TOLERANCE_M` is noise and is ignored; beyond that the user really walked back and the hero
  *   follows at the tolerance distance, without a jump.
  *
@@ -136,6 +141,11 @@ export class RouteWalker {
     this.simMps = mps !== undefined && mps > 0 ? mps : undefined
   }
 
+  /** Progress shown at the last `at()`, metres; undefined before the first fix of the line. */
+  get shownM(): number | undefined {
+    return this.line && this.started ? this.s : undefined
+  }
+
   get isSim(): boolean {
     return this.simMps !== undefined
   }
@@ -150,9 +160,7 @@ export class RouteWalker {
       this.started = true
       this.s = a
       this.lastNow = now
-      return
     }
-    if (this.simMps !== undefined && a > this.s + SIM_JUMP_M) this.s = a
   }
 
   /** Shown progress now, metres (does not need the glide in a simulation). */
@@ -167,7 +175,7 @@ export class RouteWalker {
         // Constant pace; never faster than the cap and never back.
         this.s = Math.max(this.s, Math.min(this.s + (this.simMps * dt) / 1000, cap))
       } else if (glide) {
-        const proj = line.project(glide, this.s)
+        const proj = line.project(glide, this.s, undefined, Math.max(0, this.obsMax + REAL_LEAD_M - this.s))
         if (proj.alongM >= this.s) this.s = Math.min(line.totalM, proj.alongM)
         else if (this.s - proj.alongM > BACK_TOLERANCE_M) this.s = proj.alongM + BACK_TOLERANCE_M
       } else {

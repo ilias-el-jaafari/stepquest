@@ -19,3 +19,12 @@ Part of the StepQuest specs; see [../README.md](../README.md). Requirements: [re
 
 - [x] 85.3 Wisp in the demo: pacer at the demo time scale, night scare at dusk (see [ghost-guide tasks](../ghost-guide/tasks.md))
   - _Requirements: D8.1, D8.2_
+
+- [x] 93. The simulated walker takes every turn (requirement D9, quest 6i)
+  - [x] 93.1 Spec: D9, quest 6g.2 amended and 6i, design notes
+  - [x] 93.2 Failing tests first: L, U, zig-zag regression and a fast-check property over random polylines with sharp turns (`quest/cornerTurn*.test.ts`)
+    - _Requirements: D9.1 to D9.4_
+  - [x] 93.3 `RouteWalker`: no placement at observed jumps in a simulation; real-GPS projection capped at the observed progress plus 25 m
+    - _Requirements: D9.1, D9.2, quest 6i.3_
+  - [x] 93.4 `snapToRoute` window from `plausibleAheadM`, monotonic `alongM` in `applyFix`
+    - _Requirements: D9.5, quest 6i.1, 6i.2_

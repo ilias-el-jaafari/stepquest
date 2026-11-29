@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { BACK_TOLERANCE_M, RouteLine, RouteWalker, type RoutePt } from './routeWalker.ts'
+import { BACK_TOLERANCE_M, REAL_LEAD_M, RouteLine, RouteWalker, type RoutePt } from './routeWalker.ts'
 import { WalkerMotion } from './walkerMotion.ts'
 
 /** A zig-zag route in tile units, 1 tile = 5 m, long enough for a long walk. */
@@ -92,14 +92,25 @@ describe('RouteWalker in a simulation', () => {
     expect(w.at(900)!.alongM).toBe(a.alongM)
   })
 
-  it('places the hero after a jump (resume or reroute) instead of walking there', () => {
+  it('walks to a fix far ahead instead of being placed there, so it takes every turn (task 93)', () => {
     const w = new RouteWalker()
     w.setLine(zigzag(40))
     w.setSim(2)
     w.observe(0, 0)
     w.at(100)
     w.observe(300, 200)
-    expect(w.at(300)!.alongM).toBeGreaterThan(299)
+    // No jump: still at the constant pace.
+    expect(w.at(300)!.alongM).toBeCloseTo(0.6, 6)
+    // The limit is raised, so it keeps walking past the old cap.
+    expect(w.at(30_000)!.alongM).toBeCloseTo(60, 6)
+  })
+
+  it('places the hero at the first fix of a new line (resume or reroute)', () => {
+    const w = new RouteWalker()
+    w.setLine(zigzag(40))
+    w.setSim(2)
+    w.observe(300, 0)
+    expect(w.at(0)!.alongM).toBe(300)
   })
 })
 
@@ -157,6 +168,17 @@ describe('RouteWalker with real GPS', () => {
       last = s
     }
     expect(last).toBeCloseTo(300 + BACK_TOLERANCE_M)
+  })
+
+  it('is not pulled to a later leg near the glide: at most 25 m beyond the quest progress (task 93)', () => {
+    // A U-turn: out along y = 0, back along y = 2 (tile units, 5 m a tile, so the legs are 10 m apart).
+    const line = new RouteLine([{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 2 }, { x: 0, y: 2 }], 2010)
+    const w = new RouteWalker()
+    w.setLine(line)
+    w.observe(100, 0)
+    // The glide sits nearer the return leg (y = 1.6) at x = 20: that point of the return leg is 1610 m along.
+    const s = w.at(10, { x: 20, y: 1.6 })!.alongM
+    expect(s).toBeLessThanOrEqual(100 + REAL_LEAD_M + 1e-9)
   })
 
   it('does not move back for a reading a few metres behind', () => {

@@ -7,13 +7,13 @@
 export const DEFAULT_PACE_KMH = 5
 export const MIN_PACE_KMH = 3
 export const MAX_PACE_KMH = 7
-/** The ghost is drawn this far ahead of the exact pace point, so it never hides under the hero. */
+/** Wisp's head start on the route, metres: a constant, so it is not hidden under the hero at the start. */
 export const GHOST_LEAD_M = 6
 /** The status stays quiet this long after the start (the ghost needs a moment to get ahead). */
 export const WARMUP_MS = 15_000
-/** Status thresholds, metres of gap between the hero and the pace point. */
-export const ENTER_M = 30
-export const EXIT_M = 12
+/** Status thresholds, metres of gap between the hero and Wisp: "about level" within about 10 m, with hysteresis. */
+export const ENTER_M = 12
+export const EXIT_M = 8
 
 export type Pace = { kmh: number; mps: number; stepsPerMin: number }
 
@@ -79,14 +79,18 @@ export function pacerDistanceM(plan: PacerPlan, now: number): number {
   return (plan.paceMps * elapsed) / 1000 - (plan.gapScript?.(elapsed) ?? 0)
 }
 
-/** The pace point on the current route, metres along it (not below 0, not past the end). */
+/**
+ * Wisp's place on the current route, metres along it: `6 m + pace × elapsed` in the route's frame, not below 0,
+ * not past the end. A function of the plan and the clock only: it never reads the hero, so Wisp neither waits
+ * for the hero nor jumps ahead of it, and stays behind a faster hero (ghost-guide G6.3, task 94).
+ */
 export function pacerAlongM(plan: PacerPlan, now: number, routeM: number): number {
-  return Math.min(routeM, Math.max(0, pacerDistanceM(plan, now) - plan.offsetM))
+  return Math.min(routeM, Math.max(0, GHOST_LEAD_M + pacerDistanceM(plan, now) - plan.offsetM))
 }
 
-/** Where the ghost is drawn: a little ahead of the pace point, never past the finish. */
+/** Where Wisp is drawn: exactly its place on the route. */
 export function ghostAlongM(plan: PacerPlan, now: number, routeM: number): number {
-  return Math.min(routeM, pacerAlongM(plan, now, routeM) + GHOST_LEAD_M)
+  return pacerAlongM(plan, now, routeM)
 }
 
 /** The route changed (a reroute): keep the gap between the hero and the pace point as it was. */
@@ -109,7 +113,7 @@ export function nextPacerStatus(prev: PacerStatus, gapM: number, elapsedMs: numb
   return 'on'
 }
 
-/** Gap between the hero and the pace point, metres along the current route (positive = hero ahead). */
-export function pacerGapM(plan: PacerPlan, now: number, heroAlongM: number): number {
-  return heroAlongM - (pacerDistanceM(plan, now) - plan.offsetM)
+/** Gap between the hero and Wisp, metres along the current route (positive = hero ahead of Wisp). */
+export function pacerGapM(plan: PacerPlan, now: number, heroAlongM: number, routeM = Infinity): number {
+  return heroAlongM - pacerAlongM(plan, now, routeM)
 }

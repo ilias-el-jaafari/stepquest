@@ -35,9 +35,15 @@ export type QuestOverlay = {
   simMps?: number
   /** Real GPS: the hero is off the route line and is drawn where the fix is. */
   offRoute?: boolean
-  /** The guide ghost that paces the walk, when there is one. */
-  ghost?: { plan: PacerPlan; pose: GhostPose }
 }
+
+/**
+ * The guide ghost that paces the walk. It is set apart from the hero (`setGhost`, task 94): nothing on Wisp's
+ * side (its pose, its clock pausing, a rebase) may reach the hero's motion.
+ */
+export type GhostOverlay = { plan: PacerPlan; pose: GhostPose }
+
+const sameSpot = (a: LatLon | undefined, b: LatLon | undefined) => a === b || (a !== undefined && b !== undefined && a.lat === b.lat && a.lon === b.lon)
 
 export const PICKUP_MS = 900
 /** Wisp is drawn this much larger than a tile sprite, so it reads next to the hero. */
@@ -61,6 +67,7 @@ export class OverlayLayer {
   private avoided: TilePts[] = []
   private markers: Markers = {}
   private quest: QuestOverlay | undefined
+  private ghost: GhostOverlay | undefined
   private bubble: string | undefined
   private pickups: { point: LatLon; t0: number }[] = []
   private walkerSprites: Record<Facing, Sprite[]> = WALKER
@@ -119,6 +126,11 @@ export class OverlayLayer {
     return true
   }
 
+  /** Wisp, or none. Only stored for the next frame: it never touches the hero (ghost-guide G9). */
+  setGhost(ghost: GhostOverlay | undefined): void {
+    this.ghost = ghost
+  }
+
   setQuest(quest: QuestOverlay | undefined): void {
     const prev = this.quest?.player
     if (quest?.walkedBefore !== this.walkedSource) {
@@ -131,12 +143,32 @@ export class OverlayLayer {
           return layer
         })
     }
+    // The same fix again (a re-render, a streamed frame): keep the hero's glide as it is. Re-aiming it at the
+    // old fix cut its speed and pulled its target back, so the hero stood still until a later fix (task 94).
+    const sameFix = quest !== undefined && this.quest !== undefined && sameSpot(quest.player, prev) && quest.alongM === this.quest.alongM
+    if (sameFix) {
+      this.quest = quest
+      this.routed.setSim(quest.simMps)
+      this.placedAt = NaN
+      return
+    }
     this.quest = quest
     this.routed.setSim(quest?.simMps)
     if (quest?.player) this.routed.observe(quest.alongM, nowMs())
     this.placedAt = NaN
     const next = quest?.player
     if (next) this.walker.moveTo(this.grid.toTileXY(next), prev ? this.grid.toTileXY(prev) : undefined, nowMs(), prefersReducedMotion())
+  }
+
+  /**
+   * The hero's progress along the route as shown at `now`, metres (what the player sees); undefined outside a
+   * quest or while a real-GPS hero is drawn off the line. Wisp's gap is measured from it (ghost-guide G6.5).
+   */
+  heroAlongM(now: number): number | undefined {
+    const q = this.quest
+    if (!q?.player || (q.offRoute && !this.routed.isSim)) return undefined
+    this.placed(now)
+    return this.routed.shownM
   }
 
   /** Where the walker is shown at `now` (tile units) while a quest runs; undefined outside one. */
@@ -312,7 +344,7 @@ export class OverlayLayer {
 
   /** Where the guide ghost is this frame (device px) and the box it covers; undefined without a ghost or a route line. */
   private ghostPlace(v: View, spriteScale: number, now: number): GhostPlace | undefined {
-    const g = this.quest?.ghost
+    const g = this.ghost
     const line = this.line
     if (!g || !line) return undefined
     const reduced = prefersReducedMotion()

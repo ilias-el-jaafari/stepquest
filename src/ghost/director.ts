@@ -2,6 +2,7 @@ import type { SightMark } from '../sights/types.ts'
 import type { PlainKey } from '../i18n/en.ts'
 import type { Phase } from '../render/daylight.ts'
 import type { GhostPose } from './art.ts'
+import type { PacerStatus } from './pacer.ts'
 
 /** One thing the ghost says: a dictionary key (no placeholders), how it poses and how long the bubble stays. */
 export type SightNamedKey = 'ghost.sightNamed.university' | 'ghost.sightNamed.school' | 'ghost.sightNamed.hospital' | 'ghost.sightNamed.monument'
@@ -57,3 +58,17 @@ export function sightLine(mark: Pick<SightMark, 'kind' | 'name'>): GhostLine {
 
 /** At least this long between two lines about sights, so a street of schools is not chatter. */
 export const SIGHT_GAP_MS = 20_000
+
+/** Wisp's cheer when the hero overtakes it (ghost-guide G10). */
+export function overtakeLine(): GhostLine {
+  return { key: 'ghost.overtake', pose: 'happy', ms: 3200 }
+}
+
+/**
+ * Cheer now? On the first change to "ahead" in a quest, from any other status (the warm-up included: Wisp
+ * starts 6 m ahead, so a hero ahead has passed it). The status has hysteresis, so noise cannot repeat it, and
+ * `cheered` makes it once per quest.
+ */
+export function overtakeCheer(prev: PacerStatus, next: PacerStatus, cheered: boolean): boolean {
+  return !cheered && next === 'ahead' && prev !== 'ahead'
+}

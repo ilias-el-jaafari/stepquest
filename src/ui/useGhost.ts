@@ -3,7 +3,7 @@ import { audioEngine } from '../audio/engine.ts'
 import { demoGapScript } from '../demo/script.ts'
 import { announceNext } from '../sights/route.ts'
 import type { SightMark } from '../sights/types.ts'
-import { checkpointLine, NIGHT_LINES, shouldScare, sightLine, SIGHT_GAP_MS, type GhostLine } from '../ghost/director.ts'
+import { checkpointLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare, sightLine, SIGHT_GAP_MS, type GhostLine } from '../ghost/director.ts'
 import { nextPacerStatus, pacerElapsedMs, pacerGapM, paceFor, pausePacer, rebasePacer, resumePacer, startPacer, type Pace, type PacerPlan, type PacerStatus } from '../ghost/pacer.ts'
 import type { Phase } from '../render/daylight.ts'
 import { nowMs } from '../render/env.ts'
@@ -27,6 +27,11 @@ type Args = {
   sights?: readonly SightMark[]
   /** The self-playing demo: the ghost follows the scripted gap so every status shows early. */
   demo?: boolean
+  /**
+   * Reads the hero's progress as the map shows it, metres. The gap is measured from it, so the chip matches the
+   * picture (the quest's own progress trails the smoothed fixes by a few metres); `quest.alongM` when it has none.
+   */
+  heroProbe?: { current: (() => number | undefined) | undefined }
 }
 
 /** The pace for a quest: from its stride, and its suggested duration when given. */
@@ -37,9 +42,9 @@ export function questPace(quest: QuestState, durationMin?: number): Pace {
 /**
  * Everything the guide ghost does during a quest: the pacer plan (paused while the page is hidden, before
  * the first fix of a real walk and after the finish), the gap status for the HUD with hysteresis, and the
- * lines it says (gem comments and the night scare; the finish is the summary's). The map draws the ghost from `plan`.
+ * lines it says (gem comments, the night scare, sights and the overtake cheer; the finish is the summary's). The map draws the ghost from `plan`.
  */
-export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights }: Args) {
+export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights, heroProbe }: Args) {
   const rate = quest.simulated ? (quest.sim?.timeScale ?? 1) : 1
   const [plan, setPlan] = useState<PacerPlan>(() => {
     const p = startPacer(nowMs(), questPace(quest, durationMin), { rate, alongM: quest.alongM })
@@ -92,12 +97,13 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
       const now = nowMs()
       const p = planRef.current
       const q = questRef.current
-      const gap = pacerGapM(p, now, q.alongM)
+      const shown = heroProbe?.current?.()
+      const gap = pacerGapM(p, now, shown ?? q.alongM, q.route.distanceM)
       setGapM(Math.round(gap))
       setStatus((prev) => nextPacerStatus(prev, gap, pacerElapsedMs(p, now)))
     }, STATUS_TICK_MS)
     return () => clearInterval(id)
-  }, [finished])
+  }, [finished, heroProbe])
 
   // What the ghost says.
   const [say, setSay] = useState<GhostSay | undefined>()
@@ -136,6 +142,21 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
     audioEngine().playSfx('scare')
     speak(NIGHT_LINES)
   }, [phase, finished])
+
+  // The overtake (G10): once per quest, on the first change to "ahead"; it waits for a showing line to end.
+  const prevStatus = useRef<PacerStatus>('warmup')
+  const cheered = useRef(false)
+  const cheerPending = useRef(false)
+  useEffect(() => {
+    if (overtakeCheer(prevStatus.current, status, cheered.current)) {
+      cheered.current = true
+      cheerPending.current = true
+    }
+    prevStatus.current = status
+    if (!cheerPending.current || say || finished) return
+    cheerPending.current = false
+    speak([overtakeLine()])
+  }, [status, say, finished])
 
   // Sights: one line per place, never over another line and never closer together than SIGHT_GAP_MS.
   const sayRef = useRef(say)

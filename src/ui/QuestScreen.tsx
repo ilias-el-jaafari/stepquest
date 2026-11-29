@@ -156,7 +156,9 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   const phase = player ? lightingAt(lightMs, player).phase : 'day'
   // Places the hero has walked past (all of them once the flag is reached).
   const discovered = useMemo(() => (sights ? (quest.finishedAt !== undefined ? sights : passedSights(sights, quest.alongM)) : []), [sights, quest.alongM, quest.finishedAt])
-  const ghost = useGhost({ quest, sights, pickup, phase, seed: seedOf(quest.id), demo: quest.id === DEMO_QUEST_ID })
+  // The map fills this with a reader of the hero's shown progress, so Wisp's gap matches the picture.
+  const heroProbe = useRef<(() => number | undefined) | undefined>(undefined)
+  const ghost = useGhost({ quest, sights, pickup, phase, seed: seedOf(quest.id), demo: quest.id === DEMO_QUEST_ID, heroProbe })
   const ghostPlan = ghost.plan
   const ghostPose = ghost.say?.pose ?? 'float'
   const overlay = useMemo(
@@ -168,10 +170,11 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
       walkedBefore: quest.walkedBefore,
       simMps,
       offRoute: quest.offRoute,
-      ghost: ghostPlan ? { plan: ghostPlan, pose: ghostPose } : undefined,
     }),
-    [quest.player, quest.accuracy, quest.collected, quest.alongM, quest.simulated, quest.walkedBefore, quest.offRoute, simMps, ghostPlan, ghostPose],
+    [quest.player, quest.accuracy, quest.collected, quest.alongM, quest.simulated, quest.walkedBefore, quest.offRoute, simMps],
   )
+  // Wisp goes to the map on its own: its pose or clock never reaches the hero (ghost-guide G9).
+  const ghostOverlay = useMemo(() => (ghostPlan ? { plan: ghostPlan, pose: ghostPose } : undefined), [ghostPlan, ghostPose])
   const shot = useMemo(() => (autoCamera && routeBounds && quest.finishedAt === undefined ? { blend, bounds: routeBounds } : undefined), [autoCamera, routeBounds, blend, quest.finishedAt])
   // Frame the walker once when the quest screen opens (the parent keys this component by quest id).
   const [focus] = useState(() => (player ? [player] : []))
@@ -272,6 +275,8 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
                 onTap={ignoreTap}
                 home={player}
                 quest={overlay}
+                ghost={ghostOverlay}
+                heroProbe={heroProbe}
                 sights={sights}
                 follow={follow && quest.finishedAt === undefined}
                 pickup={pickup}

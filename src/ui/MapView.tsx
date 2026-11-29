@@ -5,7 +5,8 @@ import { DEMO_CLOSE_ZOOM } from '../demo/script.ts'
 import { PixelIcon } from './PixelIcons.tsx'
 import { parseTimeParam } from '../render/daylight.ts'
 import { decorOn, subscribeDecor } from '../decor/pref.ts'
-import { MapRenderer, type Markers, type QuestOverlay, type RouteShape } from '../render/MapRenderer.ts'
+import { nowMs } from '../render/env.ts'
+import { MapRenderer, type GhostOverlay, type Markers, type QuestOverlay, type RouteShape } from '../render/MapRenderer.ts'
 import { isMapSource, type MapSource } from '../render/mapSource.ts'
 import type { MapLoad } from '../world/streamer.ts'
 import { PAN_REACH_M } from '../lod/config.ts'
@@ -37,6 +38,10 @@ type Props = {
   home: LatLon | undefined
   /** Active quest overlay (walker position, progress). */
   quest?: QuestOverlay
+  /** Wisp, the pacer: apart from `quest`, so nothing on its side moves the hero (ghost-guide G9). */
+  ghost?: GhostOverlay
+  /** Filled with a reader of the hero's shown progress along the route (metres), for Wisp's gap. */
+  heroProbe?: { current: (() => number | undefined) | undefined }
   /** Camera follows the walker. */
   follow?: boolean
   /** Bump `n` to play the pickup animation at `point`. */
@@ -68,7 +73,7 @@ type Props = {
  * Memoised on purpose: the screen around it re-renders on every keystroke and every clock tick,
  * and the map only needs to follow its own props (callers pass stable callbacks and objects).
  */
-export const MapView = memo(function MapView({ map, route, markers, focus, focusKey, onTap, lod, roam, home, quest, follow, pickup, onUserPan, avoided, sights, onLocate, locating, onView, bubble, bottomReserve, onViewBox, load, clockAt, shot }: Props) {
+export const MapView = memo(function MapView({ map, route, markers, focus, focusKey, onTap, lod, roam, home, quest, ghost, heroProbe, follow, pickup, onUserPan, avoided, sights, onLocate, locating, onView, bubble, bottomReserve, onViewBox, load, clockAt, shot }: Props) {
   const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
@@ -172,6 +177,18 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
     if (follow && quest?.player) r.follow(quest.player)
     else r.stopFollow()
   }, [quest, follow, map, frame])
+
+  useEffect(() => {
+    rendererRef.current?.setGhost(ghost)
+  }, [ghost, map, frame])
+
+  useEffect(() => {
+    if (!heroProbe) return
+    heroProbe.current = () => rendererRef.current?.heroAlongM(nowMs())
+    return () => {
+      heroProbe.current = undefined
+    }
+  }, [heroProbe])
 
   useEffect(() => subscribeDecor(() => rendererRef.current?.setDecor(decorOn())), [])
 
