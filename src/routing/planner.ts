@@ -1,5 +1,5 @@
 import { bboxContains, destination, haversine, type BBox, type LatLon } from '../geo/geo.ts'
-import { MAX_STEPS, metresToSteps, MIN_STEPS, stepsToMetres, TARGET_TOLERANCE } from '../geo/steps.ts'
+import { MAX_STEPS, metresToSteps, MIN_STEPS, stepsToMetres, toleranceFor } from '../geo/steps.ts'
 import { NETWORK_NODES, type WalkGraph } from './graph.ts'
 import type { InfeasibleReason, PlanResult, Route, RouteRequest } from './planTypes.ts'
 import { finish, isClean, routeVia, score } from './routeBuild.ts'
@@ -29,6 +29,8 @@ export type { InfeasibleReason, PlanResult, Route, RouteMode, RouteRequest } fro
  *   to the graph and the planned line. It must stay far below `MAX_SNAP_M`.
  */
 export const MAX_SNAP_M = 150
+/** Triangle sizes tried, smallest first, when a goal is below every loop the tuning builds (short goals, requirement 15). */
+const SMALL_LOOP_SIZES_M = [60, 100, 150, 220, 320, 450, 650]
 /** Street networks are longer than straight lines by roughly this factor. */
 const DETOUR_FACTOR = 1.3
 
@@ -51,7 +53,7 @@ function snap(graph: WalkGraph, p: LatLon, area: BBox, component: number): numbe
  * in eight directions, tuning the triangle size to the goal.
  *
  * Infeasible results: `tooLong` (the best loop is shorter than the goal),
- * `tooShort` (every loop built is more than 5 % longer than the goal), else
+ * `tooShort` (every loop built is longer than the match window allows than the goal), else
  * `noMatch`. All of them carry `minSteps`/`maxSteps` (the shortest and longest
  * loop built) and the closest loop as a preview.
  */
@@ -88,10 +90,27 @@ export function planLoop(graph: WalkGraph, req: RouteRequest, area: BBox): PlanR
     if (route && (!best || score(route) < score(best))) best = route
     if (isClean(best)) break
   }
+  // A goal below the smallest loop of this street grid: the tuned triangles all collapse onto the start. Grow the triangle from a
+  // block or two upward and keep the first size that closes a loop (the smallest one the streets allow), for the closest-route answer.
+  if (!best) {
+    for (const size of SMALL_LOOP_SIZES_M) {
+      for (let k = 0; k < 8; k++) {
+        const bearing = (baseBearing + k * 45) % 360
+        const spread = 70 + hash01(seed * 31 + k) * 40
+        const a = snap(graph, destination(req.start, bearing, size), area, network)
+        const b = snap(graph, destination(req.start, bearing + spread, size), area, network)
+        if (a === undefined || b === undefined || a === b || a === start.node || b === start.node) continue
+        const joined = routeVia(graph, [start.node, a, b, start.node], req)
+        const route = attempts.track(joined ? finish(graph, req, joined, targetM) : undefined)
+        if (route && (!best || score(route) < score(best))) best = route
+      }
+      if (best) break
+    }
+  }
   if (!best || !attempts.shortest || !attempts.longest) return { ok: false, reason: 'noMatch' }
   if (best.withinTolerance) return { ok: true, route: best }
   const reason: InfeasibleReason =
-    best.error < 0 ? 'tooLong' : attempts.shortest.distanceM > targetM * (1 + TARGET_TOLERANCE) ? 'tooShort' : 'noMatch'
+    best.error < 0 ? 'tooLong' : attempts.shortest.distanceM > targetM * (1 + toleranceFor(req.targetSteps)) ? 'tooShort' : 'noMatch'
   return { ok: false, reason, minSteps: attempts.shortest.steps, maxSteps: attempts.longest.steps, closest: best }
 }
 
@@ -143,7 +162,7 @@ export function planOneWay(graph: WalkGraph, req: RouteRequest, area: BBox): Pla
   const directRoute = finish(graph, req, direct, targetM)
   const minSteps = metresToSteps(direct.length, req.strideM)
 
-  if (targetM < direct.length * (1 - TARGET_TOLERANCE)) {
+  if (targetM < direct.length * (1 - toleranceFor(req.targetSteps))) {
     return { ok: false, reason: 'tooShort', minSteps, closest: directRoute }
   }
   if (directRoute.withinTolerance) return { ok: true, route: directRoute }

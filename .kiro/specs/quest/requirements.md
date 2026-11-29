@@ -130,3 +130,21 @@ Audit (task 93): the real-GPS path had the same fault as the simulator. `applyFi
 3. THE SYSTEM SHALL apply requirements 1 and 2 to real GPS, the simulator and the demo alike (one rule in the quest machine), and after a reroute against the rerouted line.
 4. WHEN the whole route has been walked, THE SYSTEM SHALL finish as before.
 5. THE SYSTEM SHALL cover requirements 1 to 4 with unit tests, a fast-check property (for any loop and any monotonic progress sequence, no arrival below the threshold, arrival once the whole route is walked) and an App-level regression with a circular simulated quest.
+
+### Requirement 6j (task K1): A short route is a whole quest
+
+**User Story:** As a walker with a 1,000-step goal who is given a 1,330-step loop, I want the quest, the progress and the arrival to follow the route I was given, so that nothing says "75 % done" at the finish or asks for steps that do not exist.
+
+#### Acceptance Criteria
+
+1. WHEN a route is not within the tolerance of the goal (a closest route), THE SYSTEM SHALL start the quest with the route's real steps as its goal (`QuestRoute.targetSteps = route.steps`); a route within the tolerance keeps the typed goal.
+2. THE SYSTEM SHALL count gems from the route's real steps in the plan, the quest, the HUD and the summary (one value, `gemTotal(route)`).
+3. THE SYSTEM SHALL keep the arrival rule of 6h (90 % of the route and 50 % on the odometer) as it is for routes of any length, including 1,300 steps, and SHALL pace Wisp from the stride only.
+4. THE SYSTEM SHALL judge a reroute against the steps still to walk with the same tolerance function as the planner (`toleranceFor(remaining)`).
+
+### Requirement 6k (task K1): Starting a closest route
+
+#### Acceptance Criteria
+
+1. WHEN the plan answer is a closest route (routing 15.4), THE SYSTEM SHALL show the start button and start the quest on that route exactly as for a route within the tolerance.
+

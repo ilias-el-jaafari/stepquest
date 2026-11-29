@@ -6,6 +6,7 @@ import { addAvoid, removeAvoid, saveAvoid } from './ui/avoidList.ts'
 import { Onboarding } from './ui/Onboarding.tsx'
 import { markOnboardingSeen } from './ui/onboarding.ts'
 import { createQuest, type AreaRef, type QuestState } from './quest/quest.ts'
+import { questGoalSteps } from './quest/goal.ts'
 import type { ReroutePatch } from './quest/reroute.ts'
 import { audioEngine } from './audio/engine.ts'
 import { MapView } from './ui/MapView.tsx'
@@ -165,7 +166,7 @@ export default function App() {
     dispatch({ type: 'questStarted' })
     runner.begin(
       createQuest(
-        { mode: r.mode, points: r.points, distanceM: r.distanceM, steps: r.steps, targetSteps: r.targetSteps, checkpoints: r.checkpoints },
+        { mode: r.mode, points: r.points, distanceM: r.distanceM, steps: r.steps, targetSteps: questGoalSteps(r), checkpoints: r.checkpoints },
         { strideM: s.settings.strideM, area, id: demoRun ? DEMO_QUEST_ID : undefined, simulated: demo || sim.simulate, now: Date.now(), sim: demoRun ? { timeScale: demoTimeScale(demoRun.distanceM), noiseM: 0, tickMs: DEMO_TICK_MS } : sim.simulate ? { timeScale: sim.speed, noiseM: sim.noise ? 5 : 0 } : undefined },
       ),
       false,
@@ -286,6 +287,7 @@ export default function App() {
               planError={state.plan.error}
               planPhase={state.plan.phase}
               planProgress={state.plan.progress}
+              planToken={state.plan.token}
               onRetryArea={onLocate}
               onUseSteps={(steps) => fields.setSteps(clampSteps(steps))}
               folded={plannerFolded}

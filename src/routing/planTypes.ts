@@ -42,7 +42,7 @@ export type Route = {
  * Why no route was returned.
  * - `outOfRange`: the goal is outside [MIN_STEPS, MAX_STEPS]; `minSteps`/`maxSteps` are those bounds.
  * - `tooShort` / `tooLong`: the goal is below the shortest or above the longest route that fits here.
- * - `noMatch`: routes exist but none landed within ±5 % (the closest is attached).
+ * - `noMatch`: routes exist but none landed within `toleranceFor(goal)` (the closest is attached; `planWithSafety` turns it into a route).
  */
 export type InfeasibleReason = 'outOfRange' | 'tooShort' | 'tooLong' | 'noMatch' | 'outsideArea' | 'unreachable' | 'samePoint'
 

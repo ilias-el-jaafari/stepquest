@@ -74,6 +74,14 @@ Action verbs the test accepts (`src/i18n/errorCopy.test.ts`, keep both in step):
 | Calles sin cargar | No se han podido cargar las calles de aquí. Revisa la conexión e inténtalo de nuevo. | Las calles se me esconden. Revisa la conexión y toca «Reintentar». |
 | Ubicación denegada | Has denegado el permiso de ubicación. Actívalo en los ajustes del navegador o toca el mapa para poner la salida. | Sin tu ubicación voy a ciegas. Actívala o toca el mapa. |
 
+### The closest-route note (not an error)
+
+When no route fits the goal, the planner starts the closest one and says so (`result.closest`, info tone, never red). Same shape as an error line, but the way out is an offer, not a repair: a joke or a plain fact, the real `{steps}`, then "Another route" or the start pin. It must say the number honestly and never blame the goal.
+
+| EN | ES |
+| --- | --- |
+| {steps} steps: the shortest loop that closes here. A bonus walk! | Ruta de {steps} pasos: el circuito más corto que cabe aquí. ¡Un paseo extra! |
+
 Not errors, so left plain: the loading lines ("Loading streets… 3 of 8"), the success notes ("Route ready!") and the clamp notes ("Set to … (allowed: …)").
 
 ## Do and don't

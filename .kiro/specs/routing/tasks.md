@@ -89,3 +89,16 @@ Each bug task starts with a failing regression test (fixture-based, Benicalap, n
     - _Requirements: 14.5, 14.6_
   - [x] 83.2 Far pick still failed in Chrome ("no walkable street", 2 to 3 s): the corridor skipped cells that held a record of another source, whose streets share no vertex with the tiles', leaving the walk in pieces. Failing test first (`corridor.test.ts`, `routing.test.ts`); `LiveWorld.hasWalk`, `addWalkNet(..., { alongside })`, corridor loads walking records for every cell, `planOneWay` snaps to the network of the finish; measured in Chrome (design.md)
     - _Requirements: 14.5_
+- [ ] K1 Short goals: a tolerance that grows, and planning always gives a route (requirements 15 and 16; quest 6j, 6k; error-copy E3)
+  - [ ] K1.1 Specs, `copy-voice.md`, `routing.md`, design notes (this task, before code)
+  - [ ] K1.2 `toleranceFor` and its property tests (`steps.test.ts`)
+    - _Requirements: 15.1, 15.2_
+  - [ ] K1.3 Use it in `routeBuild`, `planner`, `reroute`; fixture regression for 1,000 steps and a 500-step closest route
+    - _Requirements: 15.3, 15.4_
+  - [ ] K1.4 Closest route as `ok` in `safePlanner`; quest goal = actual steps; `result.closest` note, EN/ES parity; remove `error.noMatch`
+    - _Requirements: 15.4 to 15.7; quest 6j_
+  - [ ] K1.5 Plan button never inert (root cause above): UI test per planner state, App-level test: Plan after a closest result starts the quest
+    - _Requirements: 16.1 to 16.4_
+  - [ ] K1.6 Goal sanity script `sq-tools/k1goals.mjs`, shots `K1-goal1000-*`, perf once
+    - _Requirements: 15.8_
+

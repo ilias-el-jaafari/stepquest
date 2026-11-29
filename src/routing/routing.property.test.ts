@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { destination, haversine, type LatLon } from '../geo/geo.ts'
-import { stepsToMetres } from '../geo/steps.ts'
+import { stepsToMetres, toleranceFor } from '../geo/steps.ts'
 import { loadDemoOsm } from '../osm/demo.ts'
 import { DEMO_AREA } from '../osm/demoArea.ts'
 import { cumulativeDistances, MAX_CHECKPOINTS, placeCheckpoints, pointAlong } from './checkpoints.ts'
@@ -52,9 +52,9 @@ function checkRoute(route: Route, req: RouteRequest) {
   expect(route.distanceM).toBeCloseTo(realLength(route.nodes), 6)
   expect(route.points).toHaveLength(route.nodes.length)
   if (req.mode === 'loop') expect(route.nodes[0]).toBe(route.nodes.at(-1))
-  // Within ±5 % of the goal.
+  // Within the match window of the goal (5 % from 5,000 steps, wider for short goals; routing requirement 15).
   const targetM = stepsToMetres(req.targetSteps, req.strideM)
-  expect(Math.abs(route.distanceM - targetM) / targetM).toBeLessThanOrEqual(0.05 + 1e-9)
+  expect(Math.abs(route.distanceM - targetM) / targetM).toBeLessThanOrEqual(toleranceFor(req.targetSteps) + 1e-9)
   checkGems(route)
 }
 
@@ -79,7 +79,7 @@ function checkGems(route: Route) {
 }
 
 describe('routing properties (Benicalap fixture)', () => {
-  it('P-R1/R2/R3: a plan is within ±5 % of the goal or reported infeasible; it is a chain of graph edges with ordered, evenly spaced gems', () => {
+  it('P-R1/R2/R3: a plan is within the match window of the goal or reported infeasible; it is a chain of graph edges with ordered, evenly spaced gems', () => {
     fc.assert(
       fc.property(requestArb, (req) => {
         const result = planRoute(graph, req, area)

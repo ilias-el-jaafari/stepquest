@@ -1,5 +1,5 @@
 import { haversine, type BBox, type LatLon } from '../geo/geo.ts'
-import { metresToSteps, TARGET_TOLERANCE } from '../geo/steps.ts'
+import { metresToSteps, toleranceFor } from '../geo/steps.ts'
 import { isNightWalk } from '../geo/sun.ts'
 import type { OsmData } from '../osm/types.ts'
 import type { WalkGraph } from '../routing/graph.ts'
@@ -42,7 +42,7 @@ function stepsLeft(state: QuestState): number {
   return state.route.targetSteps - metresToSteps(state.odometer.totalM, state.strideM)
 }
 
-const withinBudget = (steps: number, remaining: number) => Math.abs(steps - remaining) <= remaining * TARGET_TOLERANCE + 1
+const withinBudget = (steps: number, remaining: number) => Math.abs(steps - remaining) <= remaining * toleranceFor(remaining) + 1
 
 function safetyOptions(state: QuestState, world: RerouteWorld, opts: { avoid: readonly string[]; now: number }, here: LatLon, remaining: number) {
   const leftStreet = state.offStart ? nearestStreet(world.data, state.offStart.from) : undefined

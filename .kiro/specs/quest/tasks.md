@@ -117,3 +117,9 @@ Findings and rationale: see "Architecture review (Nov 2026)" in [design.md](desi
 
 - [x] 93.4 `plausibleAheadM` window in `applyFix`, non-decreasing `alongM`, real-GPS hero projection capped at the progress plus 25 m; tests on U-turn and zig-zag traces with noise (see [demo-mode tasks](../demo-mode/tasks.md) 93)
   - _Requirements: 6i.1 to 6i.4, demo-mode D9_
+
+## Short routes (task K1, requirements 6j and 6k)
+
+- [ ] K1.q Quest goal from the route's real steps for a closest route; arrival property test for short routes; App-level test: "Plan quest" after a closest route starts the quest (see [routing tasks](../routing/tasks.md) K1)
+  - _Requirements: 6j.1 to 6j.4, 6k.1_
+

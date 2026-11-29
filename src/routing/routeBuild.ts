@@ -1,5 +1,5 @@
 import type { LatLon } from '../geo/geo.ts'
-import { metresToSteps, withinTolerance } from '../geo/steps.ts'
+import { metresToSteps, TARGET_TOLERANCE, toleranceFor, withinTolerance } from '../geo/steps.ts'
 import { defaultCheckpointCount, placeCheckpoints } from './checkpoints.ts'
 import type { WalkGraph } from './graph.ts'
 import type { Route, RouteRequest } from './planTypes.ts'
@@ -78,17 +78,21 @@ export function finish(graph: WalkGraph, req: RouteRequest, joined: Leg, targetM
     error: (joined.length - targetM) / targetM,
     overlap: overlapOf(graph, joined),
     checkpoints: placeCheckpoints(points, req.checkpoints ?? defaultCheckpointCount(steps)),
-    withinTolerance: withinTolerance(joined.length, targetM),
+    withinTolerance: withinTolerance(joined.length, targetM, toleranceFor(req.targetSteps)),
   }
 }
 
-/** Lower is better: hitting the ±5 % window first, then little out-and-back walking. */
+/** Lower is better: hitting the match window (`toleranceFor`) first, then little out-and-back walking. */
 export function score(route: Route): number {
   const distance = route.withinTolerance ? Math.abs(route.error) : 1 + Math.abs(route.error)
-  return distance + route.overlap * 2
+  // A wide window (short goals) must not let a route 35 % off win just because it repeats a little less street: the weight of
+  // out-and-back walking shrinks with the window, and is the old 2 at the 5 % floor.
+  const overlapWeight = 2 * Math.sqrt(TARGET_TOLERANCE / toleranceFor(route.targetSteps))
+  return distance + route.overlap * overlapWeight
 }
 
-/** A route inside the ±5 % window that repeats (almost) no street. */
+/** A route inside the match window that repeats (almost) no street. */
 export function isClean(route: Route | undefined): boolean {
-  return !!route && route.withinTolerance && route.overlap < CLEAN_OVERLAP
+  // A wide window (short goals) must not end the search early on a route 35 % off: "clean" also means within the 5 % floor.
+  return !!route && route.withinTolerance && Math.abs(route.error) <= TARGET_TOLERANCE && route.overlap < CLEAN_OVERLAP
 }

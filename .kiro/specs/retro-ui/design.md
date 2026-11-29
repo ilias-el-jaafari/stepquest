@@ -105,7 +105,7 @@ Each has a regression test (task 65).
 | `result.vsTarget` | {sign}{pct}% vs objetivo | {sign}{pct} % vs objetivo (no-break space) |
 | `hero.progress` | {pct}% del objetivo de hoy | {pct} % del objetivo de hoy (no-break space) |
 | `info.a.route` | … a menos de un 5% de tu objetivo … | … a menos de un 5 % de tu objetivo … (no-break space) |
-| `error.noMatch`, `onboarding.1.body` | ±5 % and 5 % with a plain space | the same with a no-break space |
+| `onboarding.1.body` | ±5 % and 5 % with a plain space | the same with a no-break space |
 | `meta.title`, `meta.description` (new) | Page title and description only in English in `index.html` | English text unchanged. Spanish: "{app} — tus pasos, como una aventura de 8 bits" and "{app} convierte tu objetivo diario de pasos en una aventura de 8 bits por calles reales." |
 
 English copy is unchanged. Spanish numbers change shape: "7.50 km" is now "7,50 km" and "1.2%" is now "1,2 %".

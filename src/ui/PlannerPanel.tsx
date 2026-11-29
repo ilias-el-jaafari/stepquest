@@ -27,6 +27,8 @@ type Props = {
   /** What a running plan is doing, and how many map pieces are in (requirement 12.2). */
   planPhase?: PlanPhase
   planProgress?: { done: number; total: number }
+  /** Number of the last plan request; the note remounts with it, so a repeated answer flashes again (routing requirement 16.2). */
+  planToken?: number
   onRetryArea: () => void
   onUseSteps: (steps: number) => void
   /** The planner is folded down to the route line (phones, once a route is ready). */
@@ -148,8 +150,18 @@ export function PlannerPanel(p: Props) {
           </button>
         </GhostNote>
       )}
+      {note?.closest && (
+        <GhostNote key={`closest-${p.planToken ?? 0}`} tone="good" role="status" testId="plan-closest" flash>
+          <p>{note.text}</p>
+          {note.suggest ? (
+            <button type="button" className="pix-btn small-text" onClick={() => p.onUseSteps(note.suggest!)}>
+              {t('action.useSteps', { steps: format(note.suggest) })}
+            </button>
+          ) : null}
+        </GhostNote>
+      )}
       {note && !note.ok && (
-        <GhostNote role="status" testId="plan-note">
+        <GhostNote key={`note-${p.planToken ?? 0}`} role="status" testId="plan-note" flash>
           <p>{note.text}</p>
           {note.suggest ? (
             <button type="button" className="pix-btn small-text" onClick={() => p.onUseSteps(note.suggest!)}>

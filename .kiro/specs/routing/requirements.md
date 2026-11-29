@@ -147,3 +147,35 @@ Related: requirements 12 and 13 (the answer, the walking graph from tiles), [map
 6. A finish that is on no walkable street (none within reach, map-rendering 26.8) keeps the answer of 12.5 ("No hay ninguna calle transitable cerca de ese punto…": `error.unreachable`); the plan never starts from a non-walkable road.
     - _Requirements: 14.1 to 14.6_
 
+### Requirement 15 (task K1): The tolerance grows for short goals, and planning always gives a route
+
+**User Story:** As a walker with a short goal (1,000 steps), I want a route and a friendly word about it, not a red error, so that planning always works and always says what it did. (Field test: a 1,000-step loop showed "Casi: te enseño 1.330 pasos" and nothing to start.)
+
+Root cause: a loop on a street grid cannot be shorter than about 1,300 steps (one block each way plus the way back), while the match window was a flat ±5 % (950 to 1,050 at a goal of 1,000), so every short goal ended in `noMatch` or `tooShort` and the closest route was only a preview.
+
+Related: [quest](../quest/requirements.md) requirements 6j and 6k, [error-copy](../error-copy/requirements.md) E3, `.kiro/steering/copy-voice.md`.
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL compute the match window from the goal with one function, `toleranceFor(targetSteps)` in `src/geo/steps.ts`: 5 % (`TARGET_TOLERANCE`) at 5,000 steps and above, 40 % (`MAX_TOLERANCE`) at 1,000 steps and below, and `0.05 + 0.35 × ((5000 − T) / 4000)²` between them.
+2. THE SYSTEM SHALL keep `toleranceFor` continuous, never below 5 %, never above 40 %, and non-increasing as a fraction of the goal; the window in steps (`T × toleranceFor(T)`) SHALL be at most 500 steps from 1,000 to 5,000 steps and SHALL NOT shrink below the 5 % window.
+3. THE SYSTEM SHALL use `toleranceFor` wherever a route or a remainder is judged against a goal: `Route.withinTolerance`, the loop and A → B planners (tune, score, "too short" test), the reroute budget (`withinBudget`, goal = the steps still to walk) and the planner copy.
+4. WHEN no route lands within the window, AND a route exists whose reason would have been `noMatch`, or `tooShort` (the goal is below the shortest loop or below the direct A → B path), THE SYSTEM SHALL return that closest route as a normal result (`ok: true`, `route.withinTolerance === false`), so the player can start it.
+5. THE SYSTEM SHALL keep `tooLong` (the goal is larger than the loaded area allows), `outOfRange`, `outsideArea`, `unreachable` and `samePoint` as errors with their nearest-number suggestions: nothing is walkable, or nothing reaches the goal.
+6. WHEN a route is the closest and not within the window, THE SYSTEM SHALL say so in a friendly note under the planner (`result.closest`, info tone, not the error box) that names the real number of steps and a way out ("Another route" or moving the start), in English and Spanish, and SHALL keep "Another route" and the start pin available. WHEN the walk is A → B (which has no "Another route"), the note SHALL offer "Use N steps" with the goal that fits that finish (the route's steps, to the nearest 100).
+7. THE SYSTEM SHALL keep the safety and night weights unchanged; the safe planner SHALL still try the avoid-free and normal alternatives for a closest-only route and SHALL prefer one that is within the window.
+8. THE SYSTEM SHALL cover 1 to 7 with unit tests, a fast-check property test of the curve, a fixture regression (1,000 steps from the default start plans with no error), copy parity tests, and a script that plans 500, 1,000, 1,500, 2,000, 3,000 and 5,000 steps from València and Alicante on real tiles.
+
+### Requirement 16 (task K1): No button is enabled and inert
+
+**User Story:** As a walker, I want every button that looks pressable to do something I can see, so that the screen never feels stuck.
+
+Root cause of the field report ("Planear misión" does nothing after "Casi: te enseño 1.330 pasos"): the plan button replans with the same seed, the planner is deterministic, so the same `noMatch` came back and the screen did not change; the result was an error, so there was no start button either, and only "Otra ruta" (which changes the seed) led anywhere.
+
+#### Acceptance Criteria
+
+1. WHEN the plan button is pressed after a closest-route result, THE SYSTEM SHALL show the start button for that route (requirement 15.4) and pressing it SHALL start the quest with that route.
+2. WHEN the plan button is pressed and the answer is the same error as before (for example `tooLong` or `tooShort` with a suggestion), THE SYSTEM SHALL still change something the player sees: the note is shown again with a short flash (it remounts on every answer) and the busy state shows while the search runs.
+3. THE SYSTEM SHALL disable a button that cannot act and say why next to it (the plan button for an A → B walk without a finish: `plan.hintEnd`; before the map is ready: `plan.hintMap`), and SHALL NOT leave a pressable button that ignores the press.
+4. THE SYSTEM SHALL cover each planner state (ready, closest route, each error with and without a suggestion, planning, failed, no finish, map not ready) with a test that presses every enabled button in it and sees a change (a state change, a callback or a visible note).
+

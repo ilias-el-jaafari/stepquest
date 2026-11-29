@@ -34,8 +34,8 @@ Read this before changing the planners, the safety weights, the reroute logic or
 
 ## Step budget
 
-- `TARGET_TOLERANCE` is 0.05 (`src/geo/steps.ts`). A planned route, and a rerouted remainder, must land within ±5 % of the target distance. Planners tune a size parameter until they do.
-- If the goal cannot fit (shorter than the direct A→B path or the smallest loop, or larger than the loaded area allows) return a reason and the nearest feasible number of steps, in plain words. Never return an out-of-budget route silently.
+- `TARGET_TOLERANCE` is 0.05 (`src/geo/steps.ts`) and is the floor of `toleranceFor(targetSteps)`: ±5 % from 5,000 steps up, growing smoothly to ±40 % at 1,000 steps and below (about ±400 steps at 1,000), because a loop on a street grid cannot be shorter than about 1,300 steps. A planned route, and a rerouted remainder, must land within `toleranceFor(goal)` of the target. Never read `TARGET_TOLERANCE` directly to judge a route; call `toleranceFor`. Planners tune a size parameter until they do.
+- If the goal cannot fit (shorter than the direct A→B path or the smallest loop, or larger than the loaded area allows) return a reason and the nearest feasible number of steps, in plain words. Planning always gives a route: when none is within tolerance, `planWithSafety` returns the closest one as `ok: true` with `route.withinTolerance === false` (reasons `noMatch` and `tooShort`; `tooLong`, `outOfRange`, `outsideArea`, `unreachable`, `samePoint` stay errors), and the UI says so in the `result.closest` note. Never return an out-of-budget route silently. The quest takes the route's real steps as its goal when it is not within tolerance.
 - Goals outside `MIN_STEPS`..`MAX_STEPS` (or not finite) return `outOfRange` at once. Infeasible loops carry both `minSteps` and `maxSteps`.
 - Code layout: `planner.ts` is the public API; `routeBuild.ts` assembles routes, `tune.ts` holds the size search, `graph.ts` the graph and A* (reused working memory, not reentrant), `plazaChords.ts` plaza geometry. Time changes with `planBench.test.ts`.
 - Distance and steps convert only through `src/geo/steps.ts` with the user's stride.

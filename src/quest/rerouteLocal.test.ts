@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { haversine } from '../geo/geo.ts'
-import { metresToSteps, TARGET_TOLERANCE } from '../geo/steps.ts'
+import { metresToSteps, toleranceFor } from '../geo/steps.ts'
 import { DEMO_AREA } from '../osm/demoArea.ts'
 import { loadDemoOsm } from '../osm/demo.ts'
 import { WalkGraph } from '../routing/graph.ts'
@@ -39,7 +39,7 @@ describe('local reconnect', () => {
       if (patch?.kind !== 'local') continue
       const remaining = remainingOf(q)
       const steps = metresToSteps(patch.route.distanceM, 0.75)
-      expect(Math.abs(steps - remaining)).toBeLessThanOrEqual(remaining * TARGET_TOLERANCE + 1)
+      expect(Math.abs(steps - remaining)).toBeLessThanOrEqual(remaining * toleranceFor(remaining) + 1)
       // Starts next to the walker and ends where the planned route ended.
       expect(haversine(patch.route.points[0]!, q.player!)).toBeLessThan(150)
       expect(haversine(patch.route.points.at(-1)!, route.points.at(-1)!)).toBeLessThan(1)
@@ -88,7 +88,7 @@ describe('local reconnect', () => {
     const patch = planReroute(q, world, { avoid: [], now: NOW })
     expect(patch?.kind).toBe('full')
     const remaining = remainingOf(q)
-    expect(Math.abs(metresToSteps(patch!.route.distanceM, 0.75) - remaining)).toBeLessThanOrEqual(remaining * TARGET_TOLERANCE + 1)
+    expect(Math.abs(metresToSteps(patch!.route.distanceM, 0.75) - remaining)).toBeLessThanOrEqual(remaining * toleranceFor(remaining) + 1)
   })
 })
 

@@ -21,6 +21,18 @@ export type SafePlan = {
   night: boolean
 }
 
+
+/**
+ * Planning always answers (routing requirement 15): a `noMatch` or `tooShort` result that carries the closest route becomes
+ * that route (`withinTolerance === false`), so the player can start it. `tooLong`, `outOfRange`, `outsideArea`, `unreachable`
+ * and `samePoint` stay errors.
+ */
+export function closestAsRoute(result: PlanResult): PlanResult {
+  if (result.ok || !result.closest) return result
+  if (result.reason !== 'noMatch' && result.reason !== 'tooShort') return result
+  return { ok: true, route: result.closest }
+}
+
 function plan(graph: WalkGraph, ctx: SafetyContext, req: RouteRequest, area: BBox, opts: SafetyOptions): PlanResult {
   const costs = edgeCosts(ctx, opts)
   return planRoute(graph, costs ? { ...req, cost: costs.cost, minCost: costs.min } : req, area)
@@ -39,7 +51,7 @@ export function planWithSafety(graph: WalkGraph, ctx: SafetyContext, req: RouteR
     return p
   }
   const first = plan(graph, ctx, req, area, opts)
-  if (first.ok || (!opts.safe && opts.avoid.length === 0)) return withStats({ result: first, night: opts.night })
+  if (first.ok || (!opts.safe && opts.avoid.length === 0)) return withStats({ result: closestAsRoute(first), night: opts.night })
 
   if (opts.avoid.length > 0) {
     const free = plan(graph, ctx, req, area, { ...opts, avoid: [] })
@@ -50,15 +62,15 @@ export function planWithSafety(graph: WalkGraph, ctx: SafetyContext, req: RouteR
   }
   if (opts.safe) {
     const normal = plan(graph, ctx, req, area, { ...opts, safe: false })
-    if (normal.ok) return withStats({ result: first, notice: 'safeInfeasible', normal, night: opts.night })
+    if (normal.ok) return withStats({ result: closestAsRoute(first), notice: 'safeInfeasible', normal, night: opts.night })
     // The avoid list may be the only thing in the way: offer a normal route that uses the avoided streets, and name them.
     if (opts.avoid.length > 0) {
       const any = plan(graph, ctx, req, area, { ...opts, safe: false, avoid: [] })
       if (any.ok) {
         const used = avoidedOnRoute(graph, ctx, any.route.nodes, opts.avoid)
-        return withStats({ result: first, notice: 'safeInfeasible', normal: any, normalAvoidedUsed: used.length ? used : undefined, night: opts.night })
+        return withStats({ result: closestAsRoute(first), notice: 'safeInfeasible', normal: any, normalAvoidedUsed: used.length ? used : undefined, night: opts.night })
       }
     }
   }
-  return withStats({ result: first, night: opts.night })
+  return withStats({ result: closestAsRoute(first), night: opts.night })
 }

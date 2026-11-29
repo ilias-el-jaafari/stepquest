@@ -40,7 +40,7 @@ Floor Mesters (UX, Kiro) judged: "an error message that makes me laugh. If I smi
 | Goal shorter than the smallest loop | `error.tooShortLoop` | quest log | tap the suggested-steps button |
 | Goal outside the allowed range | `error.outOfRange` | quest log | pick a number in `{min}`–`{max}`, tap "Plan quest" |
 | Goal longer than the area allows | `error.tooLong` | quest log | tap the suggested-steps button |
-| No route within ±5 % (closest shown) | `error.noMatch` | quest log | tap "Another route" or move the start |
+| Closest route instead of a match (not an error: info tone, the route is ready to start) | `result.closest` | planner, quest log | tap "Start quest", or "Another route" or move the start |
 | Point outside the loaded map | `error.outsideArea`, `area.outside` | quest log, map banner | tap "Load this area" |
 | No walkable street near the point | `error.unreachable`, `map.finishNone` | quest log, finish note | tap closer to a street |
 | Start and finish are the same | `error.samePoint` | quest log | tap "Loop" or move the finish |
@@ -49,6 +49,7 @@ Floor Mesters (UX, Kiro) judged: "an error message that makes me laugh. If I smi
 
 1. THE SYSTEM SHALL keep the "Use N steps", "Another route" and "Retry" buttons beside these lines working as before.
 2. THE SYSTEM SHALL keep `error.preview` after a line when the map shows the closest attempt.
+3. THE SYSTEM SHALL answer a goal that no route matches with the closest route and the note `result.closest` (a short joke with the real `{steps}`, then the way out, no red styling) instead of `error.noMatch`, which is removed; see [routing](../routing/requirements.md) 15 and 16.
 
 ### Requirement E4: Streets to avoid and map data
 

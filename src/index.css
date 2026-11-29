@@ -2668,6 +2668,28 @@ select {
   margin-top: 18px;
 }
 
+.msg.ghost-note.flash {
+  animation: note-flash 0.5s steps(4) 1;
+}
+
+@keyframes note-flash {
+  0% {
+    filter: brightness(1.8);
+  }
+  50% {
+    filter: brightness(1);
+  }
+  100% {
+    filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msg.ghost-note.flash {
+    animation: none;
+  }
+}
+
 .ghost-note-face {
   position: absolute;
   top: -12px;

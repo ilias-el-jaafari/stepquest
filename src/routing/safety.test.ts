@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { haversine } from '../geo/geo.ts'
-import { metresToSteps } from '../geo/steps.ts'
+import { metresToSteps, toleranceFor } from '../geo/steps.ts'
 import { SAFETY_ALLEY, SAFETY_COVERED, SAFETY_LIT, SAFETY_SIDEWALK, SAFETY_UNLIT, type OsmData, type OsmWay } from '../osm/types.ts'
 import { WalkGraph } from './graph.ts'
 import { planWithSafety } from './safePlanner.ts'
@@ -105,19 +105,19 @@ describe('street names', () => {
 // A tiny synthetic town: a short unlit alley and a longer lit residential detour between A and B.
 const LAT = 39.49
 const LON = -0.39
-function town(): OsmData {
+function town(scale = 1): OsmData {
   const pts: [number, number][] = []
   const add = (dLat: number, dLon: number) => pts.push([LAT + dLat, LON + dLon]) - 1
   const a = add(0, 0)
   const alley = [a]
-  for (let i = 1; i <= 6; i++) alley.push(add(0, i * 0.001))
+  for (let i = 1; i <= 6; i++) alley.push(add(0, i * 0.001 * scale))
   const b = alley[alley.length - 1]!
-  const detour = [a, add(0.0015, 0)]
-  for (let i = 1; i <= 6; i++) detour.push(add(0.0015, i * 0.001))
+  const detour = [a, add(0.0015 * scale, 0)]
+  for (let i = 1; i <= 6; i++) detour.push(add(0.0015 * scale, i * 0.001 * scale))
   detour.push(b)
   const way = (id: number, nodes: number[], o: Partial<OsmWay>): OsmWay => ({ id, kind: 'road', walkable: true, area: false, tunnel: false, crossing: false, nodes, ...o })
   return {
-    bbox: { south: LAT - 0.002, west: LON - 0.002, north: LAT + 0.004, east: LON + 0.008 },
+    bbox: { south: LAT - 0.002 * scale, west: LON - 0.002 * scale, north: LAT + 0.004 * scale, east: LON + 0.008 * scale },
     lat: Float64Array.from(pts.map((p) => p[0])),
     lon: Float64Array.from(pts.map((p) => p[1])),
     ways: [
@@ -128,6 +128,21 @@ function town(): OsmData {
     source: 'fixture',
     timestamp: '2026-01-01T00:00:00Z',
   }
+}
+
+/**
+ * The same town, 8 times larger (a 4 km alley, 5,500 steps), so the goal is on the 5 % window: on the small town the
+ * widened window of short goals (task K1) lets the lit detour count as a match.
+ */
+function longTown() {
+  const data = town(8)
+  const graph = new WalkGraph(data)
+  const ctx = safetyContext(graph, data)
+  const start = { lat: LAT, lon: LON }
+  const end = { lat: LAT, lon: LON + 0.048 }
+  const alleyM = haversine(start, end)
+  const req = { mode: 'oneway' as const, start, end, targetSteps: Math.round(metresToSteps(alleyM, 0.75)), strideM: 0.75, seed: 1 }
+  return { data, graph, ctx, req }
 }
 
 describe('safe routing on a synthetic town', () => {
@@ -170,11 +185,13 @@ describe('safe routing on a synthetic town', () => {
   })
 
   it('offers the normal route when no safe route meets the goal', () => {
-    const sp = planWithSafety(graph, ctx, req(alleyM), data.bbox, { safe: true, night: true, avoid: [] })
-    expect(sp.result.ok).toBe(false)
+    const { data: d, graph: g, ctx: c, req: r } = longTown()
+    const sp = planWithSafety(g, c, r, d.bbox, { safe: true, night: true, avoid: [] })
+    // The safe attempt is still the answer, as the closest route (planning always answers, routing requirement 15).
+    expect(sp.result.ok && sp.result.route.withinTolerance).toBe(false)
     expect(sp.notice).toBe('safeInfeasible')
     expect(sp.normal?.ok).toBe(true)
-    expect(routeSafety(graph, ctx, sp.normal!.route.nodes, true).lit).toBeLessThan(0.1)
+    expect(routeSafety(g, c, sp.normal!.route.nodes, true).lit).toBeLessThan(0.1)
   })
 
   it('hard-avoids listed streets and says so when it cannot', () => {
@@ -366,24 +383,18 @@ describe('safety review: weights never change real length', () => {
         if (!sp.result.ok) continue
         expect(Math.abs(sp.result.route.distanceM - walked(sp.result.route.nodes))).toBeLessThan(1)
         expect(Math.abs(sp.result.route.steps - metresToSteps(sp.result.route.distanceM, 0.75))).toBeLessThanOrEqual(1)
-        expect(Math.abs(sp.result.route.distanceM - alleyM * 1.6)).toBeLessThanOrEqual(alleyM * 1.6 * 0.05 + 1)
+        expect(Math.abs(sp.result.route.distanceM - alleyM * 1.6)).toBeLessThanOrEqual(alleyM * 1.6 * toleranceFor(Math.round(metresToSteps(alleyM * 1.6, 0.75))) + 1)
       }
     }
   })
 })
 
 describe('safety review: fallback keeps working when the avoid list is what blocks the goal', () => {
-  const data = town()
-  const graph = new WalkGraph(data)
-  const ctx = safetyContext(graph, data)
-  const start = { lat: LAT, lon: LON }
-  const end = { lat: LAT, lon: LON + 0.006 }
-  const alleyM = haversine(start, end)
-  const req = { mode: 'oneway' as const, start, end, targetSteps: Math.round(metresToSteps(alleyM, 0.75)), strideM: 0.75, seed: 1 }
+  const { data, graph, ctx, req } = longTown()
   it('offers a normal route that uses the avoided street, and names it', () => {
     // Safe routing cannot fit the goal (see the test above) and the only street that fits is on the avoid list.
     const sp = planWithSafety(graph, ctx, req, data.bbox, { safe: true, night: true, avoid: ['Callejón Oscuro'] })
-    expect(sp.result.ok).toBe(false)
+    expect(sp.result.ok && sp.result.route.withinTolerance).toBe(false)
     expect(sp.notice).toBe('safeInfeasible')
     expect(sp.normal?.ok).toBe(true)
     expect(sp.normalAvoidedUsed).toEqual(['Callejón Oscuro'])

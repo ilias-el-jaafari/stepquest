@@ -231,3 +231,17 @@ Measured in Chrome 390x844 (built app, ES, A → B, zoom out, tap, "Planear misi
 
 `world/corridor.test.ts` (the tile set of a 9 km walk, every point near the line is in a cell, any bearing, a synthetic city of 25 tiles planned within ±5 % across a world whose frame holds only the start, and no route when the middle is missing; a frame whose cells hold records with networks of their own: without walking records the walk is in pieces, with them it plans within ±5 %); `routing.test.ts` (the start snaps to the network that holds the finish); `AppPlanLive.test.tsx` "A → B to a street 8.5 km away" (tiles asked for along the whole line and none twice, "Too short" with the nearest feasible number, then a route within 5 %; it times out on the code before this task).
 
+## Short goals (task K1)
+
+Symptom: 1,000 steps from the default start showed the red "Casi: te enseño 1.330 pasos" and no start button. The planners were right: the shortest loop the grid allows there is about 1,330 steps (A → B has the same shape with a short goal below the direct path). The window was a flat ±5 %.
+
+Decision (Ilias): "that the tolerance grows on short routes, and always plans."
+
+Alternatives considered: (a) a fixed absolute floor (±400 steps) at every size: simple, but it would blur 3,000-step goals too (13 %) for no reason; (b) a floor in steps that fades out; (c) a fraction that eases from 40 % at 1,000 to 5 % at 5,000. Chosen (c): continuous, monotone as a fraction, one function, and the absolute window stays under 500 steps.
+
+`toleranceFor(T) = 0.05 + 0.35 × clamp((5000 − T) / 4000, 0, 1)²`. Window in steps (`T × toleranceFor(T)`): 500 → ±200, 1,000 → ±400, 1,500 → ±470, 2,000 → ±494, 3,000 → ±412, 4,000 → ±290, 5,000 and up → 5 %. Below 1,000 the fraction stays at 40 %, so a 500-step goal gets the shortest loop with the closest-route note (the grid cannot do better).
+
+Always plan: `planLoop` and `planOneWay` stay strict (their reasons are unchanged and tested). `planWithSafety` turns `noMatch` and `tooShort` with a `closest` route into `ok: true` after trying its fallbacks (avoid-free, then normal) and preferring any alternative that is within tolerance. `tooLong` stays an error: the area cannot hold the goal and the suggestion is useful. A route that is not within tolerance is told by `route.withinTolerance === false`; the planner shows the `result.closest` note and the quest takes `route.steps` as its goal, so progress and the summary never ask for steps that do not exist. Arrival (90 % of the route, 50 % walked) is relative to the route length and needs no change.
+
+Why "Plan quest" looked dead (requirement 16): the same seed gives the same plan, and the old `noMatch` result had no start button. It is fixed by the always-plan rule; the other error states with a suggestion repeat their note with a flash on every answer so a press is always visible.
+

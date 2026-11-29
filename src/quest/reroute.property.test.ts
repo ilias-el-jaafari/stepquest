@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { destination, haversine, type LatLon } from '../geo/geo.ts'
-import { metresToSteps, TARGET_TOLERANCE } from '../geo/steps.ts'
+import { metresToSteps, toleranceFor } from '../geo/steps.ts'
 import { loadDemoOsm } from '../osm/demo.ts'
 import { DEMO_AREA } from '../osm/demoArea.ts'
 import { cumulativeDistances } from '../routing/checkpoints.ts'
@@ -65,7 +65,7 @@ describe('rerouting properties (Benicalap fixture)', () => {
 
         // Step budget: what is left to walk is within ±5 % of what is left of the goal.
         const steps = metresToSteps(p.distanceM, q.strideM)
-        expect(Math.abs(steps - remaining)).toBeLessThanOrEqual(remaining * TARGET_TOLERANCE + 1)
+        expect(Math.abs(steps - remaining)).toBeLessThanOrEqual(remaining * toleranceFor(remaining) + 1)
         expect(p.distanceM).toBeCloseTo(cumulativeDistances(p.points).at(-1)!, 3)
 
         // Gems: same count and indices, collected ones untouched, uncollected ones in strict order ending at the finish.

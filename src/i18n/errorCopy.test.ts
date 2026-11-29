@@ -10,7 +10,7 @@ import { interpolate, type Locale } from './locale.ts'
  */
 export const ERROR_KEYS = [
   // Planning
-  'error.tooShort', 'error.tooShortLoop', 'error.outOfRange', 'error.tooLong', 'error.noMatch', 'error.outsideArea', 'error.unreachable',
+  'error.tooShort', 'error.tooShortLoop', 'error.outOfRange', 'error.tooLong', 'result.closestNear', 'error.outsideArea', 'error.unreachable',
   'error.samePoint', 'error.planFailed', 'error.planStreets', 'error.planTimeout', 'map.finishNone', 'area.outside',
   // Streets to avoid, fields and coordinates
   'safety.noStreet', 'safety.noMatch', 'safety.infeasible', 'safety.avoidIgnored', 'target.invalid', 'stride.invalid', 'data.badCoords',
@@ -103,5 +103,32 @@ describe('error copy in both languages', () => {
         for (const m of table[key].matchAll(quote)) expect(known.has(m[1]!), `${key} points at “${m[1]}” which is not a label`).toBe(true)
       }
     }
+  })
+})
+
+describe('the closest-route notes (task K1, not errors)', () => {
+  const keys = ['result.closest', 'result.closestWay', 'result.closestNear'] as const
+  it('exist in both languages with the same placeholders and plural forms', () => {
+    for (const key of keys) {
+      expect(en[key].length, key).toBeGreaterThan(0)
+      expect(placeholders(es[key]), key).toEqual(placeholders(en[key]))
+      expect(placeholders(en[key]), key).toContain('steps')
+    }
+    expect(en).not.toHaveProperty('error.noMatch')
+    expect(es).not.toHaveProperty('error.noMatch')
+  })
+  it('fit two lines on a 390 px phone, with a four-digit number filled in', () => {
+    for (const locale of ['en', 'es'] as const)
+      for (const key of keys) {
+        const text = interpolate(tables[locale][key], { steps: '1.330' }, locale)
+        expect(lineCount(text), `${locale} ${key}: ${text}`).toBeLessThanOrEqual(MAX_LINES)
+      }
+  })
+  it('keep the friendly voice: no blame, no error words', () => {
+    for (const locale of ['en', 'es'] as const)
+      for (const key of keys) {
+        expect(tables[locale][key], `${locale} ${key}`).not.toMatch(BLAME[locale])
+        expect(tables[locale][key], `${locale} ${key}`).not.toMatch(/\b(error|failed|invalid|erro|fallo)/i)
+      }
   })
 })

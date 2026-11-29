@@ -78,7 +78,8 @@ describe('loop infeasible results (61.1, 61.2)', () => {
   })
 
   it('carries both a minimum and a maximum hint on every infeasible loop with an attempt', () => {
-    for (const steps of [MIN_STEPS, 110, 60_000]) {
+    // 110 steps used to be infeasible too; since task K1 the 40 % window lets the smallest loop answer it.
+    for (const steps of [MIN_STEPS, 60_000]) {
       const r = loop(steps)
       expect(r.ok).toBe(false)
       if (r.ok) continue

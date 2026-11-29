@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { destination, haversine, type LatLon } from '../geo/geo.ts'
-import { metresToSteps, TARGET_TOLERANCE } from '../geo/steps.ts'
+import { metresToSteps, toleranceFor } from '../geo/steps.ts'
 import { DEMO_AREA } from '../osm/demoArea.ts'
 import { loadDemoOsm } from '../osm/demo.ts'
 import { placeCheckpoints } from '../routing/checkpoints.ts'
@@ -163,7 +163,7 @@ describe('rerouting on the demo map', () => {
     expect(next).toBeDefined()
     const remaining = route.targetSteps - metresToSteps(q.odometer.totalM, 0.75)
     const newSteps = metresToSteps(next!.route.distanceM, 0.75)
-    expect(Math.abs(newSteps - remaining)).toBeLessThanOrEqual(remaining * TARGET_TOLERANCE + 1)
+    expect(Math.abs(newSteps - remaining)).toBeLessThanOrEqual(remaining * toleranceFor(remaining) + 1)
     expect(haversine(next!.route.points[0]!, q.player!)).toBeLessThan(150)
     expect(next!.collected).toBe(q.collected)
     expect(next!.route.checkpoints).toHaveLength(route.checkpoints.length)
