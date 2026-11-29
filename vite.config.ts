@@ -46,6 +46,9 @@ export default defineConfig({
     environment: 'happy-dom',
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     testTimeout: 30_000,
+    // Fixed zone and day for every test file (see the setup file).
+    env: { TZ: 'Europe/Madrid' },
+    setupFiles: ['src/testing/setup.ts'],
     // Lets tests read src/index.css as text (?raw); other CSS stays stubbed.
     css: { include: [/index\.css\?raw/] },
   },
