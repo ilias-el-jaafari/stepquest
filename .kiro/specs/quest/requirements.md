@@ -148,3 +148,9 @@ Audit (task 93): the real-GPS path had the same fault as the simulator. `applyFi
 
 1. WHEN the plan answer is a closest route (routing 15.4), THE SYSTEM SHALL show the start button and start the quest on that route exactly as for a route within the tolerance.
 
+### Requirement 6l (task K1.h): The next direction is always readable
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL show the compass direction of the next gem in full, in English and Spanish ("noreste", "northeast"), on its own line under the distance in the walk HUD at 390 px wide, wrapping if needed and never cut with an ellipsis or running under the gem count.
+

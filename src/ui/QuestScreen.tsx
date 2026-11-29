@@ -17,6 +17,7 @@ import { prefersReducedMotion } from '../render/env.ts'
 import { atLocalMinutes, lightingAt, parseTimeParam } from '../render/daylight.ts'
 import { DEFAULT_SIM } from '../quest/simulate.ts'
 import { GhostHud } from './GhostHud.tsx'
+import { NextDirection } from './NextDirection.tsx'
 import { useGhost } from './useGhost.ts'
 import { useAudio } from '../audio/useAudio.ts'
 import { ConfirmDialog } from './ConfirmDialog.tsx'
@@ -296,16 +297,8 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
                   <div className="hud-label">{nextLine}</div>
                   <div className="hud-big" data-testid="next-distance">
                     {nextDist}
-                    {nextDir && (
-                      <>
-                        {' '}
-                        <span className="arrow" style={{ transform: `rotate(${Math.round(nextDir.bearing / 45) * 45}deg)` }} aria-hidden="true">
-                          ↑
-                        </span>{' '}
-                        {nextDir.label}
-                      </>
-                    )}
                   </div>
+                  {nextDir && <NextDirection bearing={nextDir.bearing} label={nextDir.label} />}
                 </div>
               </div>
               <div className="hud-count">

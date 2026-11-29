@@ -2038,13 +2038,20 @@ select {
   }
 }
 
-/* Long directions shorten with an ellipsis instead of running under the gem count. */
+/* The distance may shorten; the direction (noreste, northeast…) never does: it has its own line and wraps (quest requirement 6l). */
 .hud-top {
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .hud-next > div {
   min-width: 0;
+}
+
+.hud-dir {
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Console buttons: pill (text) and round (icon), stepped pixel corners ---------- */

@@ -122,4 +122,6 @@ Findings and rationale: see "Architecture review (Nov 2026)" in [design.md](desi
 
 - [ ] K1.q Quest goal from the route's real steps for a closest route; arrival property test for short routes; App-level test: "Plan quest" after a closest route starts the quest (see [routing tasks](../routing/tasks.md) K1)
   - _Requirements: 6j.1 to 6j.4, 6k.1_
+- [ ] K1.h Next direction on its own HUD line, never truncated (`NextDirection`, `.hud-dir`); test for all 8 directions in ES and EN; shot `K1-hud-direction-es-390x844.png`
+  - _Requirements: 6l.1_
 
