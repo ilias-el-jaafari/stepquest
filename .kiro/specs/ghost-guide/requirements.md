@@ -75,6 +75,7 @@ Root cause (field test, task 94): Wisp's plan and pose were part of the hero's `
 1. WHEN the status changes to "ahead" for the first time in a quest (from "on pace", "behind", or the warm-up: Wisp starts 6 m ahead, so the hero has passed it), THE SYSTEM SHALL have Wisp say one short cheerful line ("You passed me! What legs!" / "¡Me has adelantado! Qué piernas."), once per quest, whatever the status does later.
 2. WHEN another line is showing at that moment, THE SYSTEM SHALL say the overtake line once that line has ended (it SHALL NOT cut it short).
 3. THE SYSTEM SHALL keep gem comments, the night scare and the sight lines working while Wisp is behind the hero.
+4. WHEN a Wisp line has started and a non-urgent line (gem comment, sight line, overtake cheer) arrives before the first has shown for its own duration (`GhostLine.ms`), THE SYSTEM SHALL queue the newer line, in order, and show it when the first has ended; no queued line SHALL be dropped. Only an urgent line (the night scare "Boo!") SHALL cut the showing line at once, and it clears the queue. (Root cause: a gem comment called `speak` directly, which cleared the timers and replaced the overtake line after ~0.5 s in the demo.)
 
 ### Requirement G7: Accessibility
 

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { audioEngine } from '../audio/engine.ts'
 import { demoGapScript } from '../demo/script.ts'
 import { announceNext } from '../sights/route.ts'
 import type { SightMark } from '../sights/types.ts'
-import { checkpointLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare, sightLine, SIGHT_GAP_MS, type GhostLine } from '../ghost/director.ts'
+import { checkpointLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare, advanceLines, enqueueLines, type LineQueue, sightLine, SIGHT_GAP_MS, type GhostLine } from '../ghost/director.ts'
 import { nextPacerStatus, pacerElapsedMs, pacerGapM, paceFor, pausePacer, rebasePacer, resumePacer, startPacer, type Pace, type PacerPlan, type PacerStatus } from '../ghost/pacer.ts'
 import type { Phase } from '../render/daylight.ts'
 import { nowMs } from '../render/env.ts'
@@ -108,23 +108,29 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
   // What the ghost says.
   const [say, setSay] = useState<GhostSay | undefined>()
   const ids = useRef(0)
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
-  const clear = () => {
-    timers.current.forEach(clearTimeout)
-    timers.current = []
-  }
-  const speak = (lines: readonly GhostLine[]) => {
-    clear()
-    let at = 0
-    lines.forEach((line, i) => {
-      const show = () => setSay({ ...line, id: ++ids.current })
-      if (at === 0) show()
-      else timers.current.push(setTimeout(show, at))
-      at += line.ms
-      if (i === lines.length - 1) timers.current.push(setTimeout(() => setSay(undefined), at))
-    })
-  }
-  useEffect(() => clear, [])
+  const queue = useRef<LineQueue>({ pending: [], since: 0 })
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const clear = useCallback(() => {
+    clearTimeout(timer.current)
+    timer.current = undefined
+  }, [])
+  /** Non-urgent lines wait behind a showing line; an urgent one cuts it (G10.4). Stable: it only touches refs and setState. */
+  const speak = useCallback((lines: readonly GhostLine[], urgent = false) => {
+    /** Shows what the queue says now and schedules the next change. */
+    const apply = (next: LineQueue) => {
+      const before = queue.current.current
+      queue.current = next
+      if (next.current === before) return
+      clear()
+      setSay(next.current ? { ...next.current, id: ++ids.current } : undefined)
+      if (next.current) {
+        const q = next
+        timer.current = setTimeout(() => apply(advanceLines(queue.current, q.since + q.current!.ms)), next.current.ms)
+      }
+    }
+    apply(enqueueLines(advanceLines(queue.current, nowMs()), lines, urgent, nowMs()))
+  }, [clear])
+  useEffect(() => clear, [clear])
 
   const lastPickup = useRef(pickup?.n ?? 0)
   useEffect(() => {
@@ -132,7 +138,7 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
     lastPickup.current = pickup.n
     // The finish line is the finish dialogue's; the ghost celebrates from the finished state below.
     if (pickup.index < pickup.total) speak([checkpointLine(pickup.index, pickup.total, seed)])
-  }, [pickup, seed])
+  }, [pickup, seed, speak])
 
   const scared = useRef(false)
   useEffect(() => {
@@ -140,23 +146,19 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
     scared.current = true
     // A soft "¡Bu!" jingle on the effects channel (mute and volume apply); the loop steps back for it.
     audioEngine().playSfx('scare')
-    speak(NIGHT_LINES)
-  }, [phase, finished])
+    speak(NIGHT_LINES, true)
+  }, [phase, finished, speak])
 
-  // The overtake (G10): once per quest, on the first change to "ahead"; it waits for a showing line to end.
+  // The overtake (G10): once per quest, on the first change to "ahead"; it queues behind a showing line.
   const prevStatus = useRef<PacerStatus>('warmup')
   const cheered = useRef(false)
-  const cheerPending = useRef(false)
   useEffect(() => {
-    if (overtakeCheer(prevStatus.current, status, cheered.current)) {
-      cheered.current = true
-      cheerPending.current = true
-    }
+    const cheer = overtakeCheer(prevStatus.current, status, cheered.current)
     prevStatus.current = status
-    if (!cheerPending.current || say || finished) return
-    cheerPending.current = false
+    if (!cheer || finished) return
+    cheered.current = true
     speak([overtakeLine()])
-  }, [status, say, finished])
+  }, [status, finished, speak])
 
   // Sights: one line per place, never over another line and never closer together than SIGHT_GAP_MS.
   const sayRef = useRef(say)
@@ -175,7 +177,7 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
     announced.current.add(mark.id)
     lastSightAt.current = now
     speak([sightLine(mark)])
-  }, [player, sights, finished])
+  }, [player, sights, finished, speak])
 
   return { plan: finished ? undefined : plan, status: finished ? ('warmup' as const) : status, gapM, say, pace: questPace(quest, durationMin) }
 }

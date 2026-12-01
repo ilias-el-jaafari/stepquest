@@ -1,5 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { advanceLines, enqueueLines } from './director.ts'
 import { en } from '../i18n/en.ts'
 import { es } from '../i18n/es.ts'
 import { checkpointLine, finishLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare } from './director.ts'
@@ -73,5 +74,20 @@ describe('ghost director', () => {
         if (run.includes('ahead')) expect(n).toBe(1)
       }),
     )
+  })
+})
+
+describe('line queue (G10.4)', () => {
+  const a = { key: 'ghost.overtake', pose: 'happy', ms: 3200 } as const
+  const b = { key: 'ghost.cp.1', pose: 'float', ms: 3400 } as const
+  it('queues a newer non-urgent line behind a showing one and loses none', () => {
+    let q = enqueueLines({ pending: [], since: 0 }, [a], false, 0)
+    q = enqueueLines(q, [b], false, 500)
+    expect(q.current).toBe(a)
+    expect(advanceLines(q, 3199).current).toBe(a)
+    const n = advanceLines(q, 3200)
+    expect(n.current).toBe(b)
+    expect(n.since).toBe(3200)
+    expect(advanceLines(n, 6600).current).toBeUndefined()
   })
 })

@@ -72,3 +72,27 @@ export function overtakeLine(): GhostLine {
 export function overtakeCheer(prev: PacerStatus, next: PacerStatus, cheered: boolean): boolean {
   return !cheered && next === 'ahead' && prev !== 'ahead'
 }
+
+/**
+ * Wisp's line queue (G10.4). A line that has started stays for its own `ms`; newer non-urgent lines wait
+ * their turn in order and none is dropped. An urgent line (the night scare) cuts the showing line and clears the queue.
+ * Pure: the caller passes the clock and schedules `advanceLines` for `since + current.ms`.
+ */
+export type LineQueue = { current?: GhostLine; /** When `current` started, ms. */ since: number; pending: readonly GhostLine[] }
+
+export function enqueueLines(q: LineQueue, lines: readonly GhostLine[], urgent: boolean, now: number): LineQueue {
+  if (lines.length === 0) return q
+  if (urgent || !q.current) return { current: lines[0]!, since: now, pending: urgent ? lines.slice(1) : [...q.pending, ...lines.slice(1)] }
+  return { ...q, pending: [...q.pending, ...lines] }
+}
+
+/** Ends the showing line when its time is up and starts the next one at that exact moment (as many as `now` has passed). */
+export function advanceLines(q: LineQueue, now: number): LineQueue {
+  let cur = q
+  while (cur.current && now >= cur.since + cur.current.ms) {
+    const end = cur.since + cur.current.ms
+    const [next, ...rest] = cur.pending
+    cur = next ? { current: next, since: end, pending: rest } : { since: end, pending: [] }
+  }
+  return cur
+}

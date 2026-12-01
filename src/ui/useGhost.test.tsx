@@ -165,6 +165,33 @@ describe('useGhost: overtaking Wisp (task 94, G10)', () => {
     expect(out!.say?.key).toBe('ghost.overtake')
   })
 
+  it('keeps the overtake cheer for its full time when a gem line arrives 0.5 s later (G10.4)', async () => {
+    await render({ quest: sim(), phase: 'day' })
+    await tick(WARMUP_MS + 1000)
+    await render({ quest: heroAt(now, 25), phase: 'day' })
+    await tick(500)
+    expect(out!.say?.key).toBe('ghost.overtake')
+    await tick(500)
+    await render({ quest: heroAt(now, 25), phase: 'day', pickup: { n: 1, point: points[3]!, index: 1, total: 4 } })
+    expect(out!.say?.key).toBe('ghost.overtake')
+    await tick(2000)
+    expect(out!.say?.key).toBe('ghost.overtake')
+    await tick(800)
+    expect(out!.say?.key).toMatch(/^ghost\.cp\./)
+    await tick(3500)
+    expect(out!.say).toBeUndefined()
+  })
+
+  it('lets the night scare cut a showing line at once', async () => {
+    await render({ quest: sim(), phase: 'day' })
+    await tick(WARMUP_MS + 1000)
+    await render({ quest: heroAt(now, 25), phase: 'day' })
+    await tick(500)
+    expect(out!.say?.key).toBe('ghost.overtake')
+    await render({ quest: heroAt(now, 25), phase: 'dusk' })
+    expect(out!.say?.key).toBe('ghost.boo')
+  })
+
   it('keeps commenting on gems while Wisp is behind the hero', async () => {
     await render({ quest: sim(), phase: 'day' })
     await tick(WARMUP_MS + 1000)
@@ -172,6 +199,8 @@ describe('useGhost: overtaking Wisp (task 94, G10)', () => {
     await tick(10_000)
     expect(out!.status).toBe('ahead')
     await render({ quest: heroAt(now, 40), phase: 'day', pickup: { n: 1, point: points[3]!, index: 1, total: 4 } })
+    // A line already showing (the overtake cheer) is not cut: the gem comment follows it (G10.4).
+    if (out!.say?.key === 'ghost.overtake') await tick(3300)
     expect(out!.say?.key).toMatch(/^ghost\.cp\./)
   })
 })

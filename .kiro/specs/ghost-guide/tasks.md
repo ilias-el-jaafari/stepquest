@@ -55,3 +55,11 @@
 - [x] 94.5 The chip's gap is measured from the hero the map shows (`MapRenderer.heroAlongM`, `heroProbe`): with the quest's trailing progress it said "Wisp is 14 m ahead" while both walked together in the simulator
   - _Requirements: G6.5_
 - [x] 94.6 `npm test`, `npx tsc -b`, `npm run lint`, `npm run build`; J1 shots (`J1-demo-turn-es-390x844.png`, `J1-ghost-behind-es-390x844.png`), perf `J1-night`
+
+## Bug: a new line cut the overtake cheer short (demo)
+
+- [x] 95.1 Spec: G10.4 (a started line keeps its minimum time; newer non-urgent lines queue; only the night scare cuts)
+- [x] 95.2 Failing tests first: `ghost/director.test.ts` (`LineQueue`), `ghost/lineQueue.property.test.ts`, `ui/useGhost.test.tsx` (overtake then gem 0.5 s later; Boo cuts)
+  - _Requirements: G10.4_
+- [x] 95.3 Fix: `enqueueLines` / `advanceLines` in `ghost/director.ts`, used by `useGhost` for every line
+  - _Requirements: G10.4_
