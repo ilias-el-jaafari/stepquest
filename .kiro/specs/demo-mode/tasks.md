@@ -28,3 +28,9 @@ Part of the StepQuest specs; see [../README.md](../README.md). Requirements: [re
     - _Requirements: D9.1, D9.2, quest 6i.3_
   - [x] 93.4 `snapToRoute` window from `plausibleAheadM`, monotonic `alongM` in `applyFix`
     - _Requirements: D9.5, quest 6i.1, 6i.2_
+- [x] 94. The welcome dialogue replayed after every gem (requirement D10)
+  - [x] 94.1 Spec: D10
+  - [x] 94.2 Failing test first: `ui/QuestScreen.dialogue.test.tsx` (demo timing and normal quest, gem while the welcome is open)
+    - _Requirements: D10.1_
+  - [x] 94.3 `QuestScreen`: the welcome shows only while no gem is collected (the pickup dialogue unmounted it before it could close itself, so `startDone` stayed false)
+    - _Requirements: D10.1_

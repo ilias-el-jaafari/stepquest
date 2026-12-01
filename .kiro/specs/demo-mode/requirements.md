@@ -90,3 +90,9 @@ Root cause (field test, task 93): the simulated walker itself (`SimWalker`) move
 3. THE SYSTEM SHALL keep the walker on the route polyline within 0.5 m at every frame, and the length of its drawn path SHALL equal the route length within 2 % at the end of the walk (L, U and zig-zag routes, and random polylines with sharp turns).
 4. THE SYSTEM SHALL keep the constant pace, the no-backtracking rule (quest 6g) and the arrival rule (progress ≥ 90 % and odometer ≥ 50 % of the route, quest 6h).
 5. THE SYSTEM SHALL compute the quest's progress for simulated and real fixes with the plausible window of quest requirement 6i, so a fix cannot move progress to a later leg of the route.
+
+### Requirement D10 (task 94): The welcome dialogue shows once
+
+#### Acceptance Criteria
+
+1. WHEN a gem is collected while the welcome dialogue is still open (the demo's first gem arrives during it, a walker can reach one too), THE SYSTEM SHALL treat the welcome as finished: after the pickup dialogue closes, the box SHALL close or show a later line, and SHALL NOT show the welcome again. The welcome appears at most once per quest.

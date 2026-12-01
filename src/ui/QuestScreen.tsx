@@ -110,7 +110,7 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   const [completeClosed, setCompleteClosed] = useState(false)
   const [paused, setPaused] = useState<Summary | undefined>()
   const [showResumed, setShowResumed] = useState(resumed)
-  // Dialogue boxes: the welcome line (not after a resume) and the finish speech.
+  // Dialogue boxes: the welcome line (not after a resume; once a gem is collected it is over, even if a pickup dialogue cut it short) and the finish speech.
   const [startDone, setStartDone] = useState(resumed || quest.collected > 0)
   // A quest that was already finished before a reload goes straight to the results.
   const [finishDone, setFinishDone] = useState(resumed && quest.finishedAt !== undefined)
@@ -236,7 +236,7 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
       onDone: closePickup,
       autoCloseMs: 2600,
     }
-  } else if (!finished && !startDone) {
+  } else if (!finished && !startDone && quest.collected === 0) {
     dialogue = {
       key: 'start',
       kind: 'start',
