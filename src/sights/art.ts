@@ -314,6 +314,36 @@ function fountain(): Grid {
   return g
 }
 
+function station(): Grid {
+  const g = new Grid(26, 20)
+  // A long low hall: barrel-vault roof (blue panels, ribs, a glass skylight band), a clock tower in the middle,
+  // a cream façade with arched windows and a brick-red marquee over the doors.
+  g.rect(1, 9, 24, 4, 'B').rect(1, 9, 24, 1, 'l').rect(1, 12, 24, 1, 'b')
+  for (let x = 3; x < 24; x += 4) g.rect(x, 10, 1, 2, 'b')
+  g.rect(9, 4, 8, 9, 'W').rect(16, 4, 1, 9, 'w')
+  g.rect(12, 0, 2, 1, 'G').tri(12, 1, 3, 2, 1, 'b').rect(12, 1, 1, 3, 'B')
+  disc(g, 12, 8, 3, 'g')
+  disc(g, 12, 8, 2, 'V')
+  g.rect(12, 6, 1, 3, 'K').rect(12, 8, 2, 1, 'K')
+  g.rect(1, 13, 24, 5, 'W').rect(24, 13, 1, 5, 'w')
+  for (const x of [3, 6, 17, 20]) g.arch(x, 14, 3)
+  g.rect(8, 13, 10, 2, 'R').rect(8, 15, 10, 1, 'r')
+  g.rect(11, 16, 4, 2, 'D').rect(12, 16, 2, 2, 'd')
+  g.rect(0, 18, 26, 1, 'l').rect(0, 19, 26, 1, 's')
+  return g
+}
+
+function halt(): Grid {
+  const g = new Grid(12, 12)
+  // A platform shelter: a blue roof on two posts, a glass back panel, a bench and a lamp.
+  g.rect(2, 0, 8, 1, 'b').rect(1, 1, 10, 2, 'B').rect(0, 3, 12, 1, 'b')
+  g.rect(1, 4, 1, 6, 'S').rect(10, 4, 1, 6, 's')
+  g.rect(2, 4, 8, 5, 'l').rect(3, 5, 6, 3, 'V')
+  g.rect(3, 9, 6, 1, 'D')
+  g.rect(0, 10, 12, 1, 'S').rect(0, 11, 12, 1, 's')
+  return g
+}
+
 const BUILDERS: Record<SightKind, () => Grid> = {
   university,
   school,
@@ -327,6 +357,8 @@ const BUILDERS: Record<SightKind, () => Grid> = {
   arch,
   statue,
   fountain,
+  station,
+  halt,
 }
 
 /** A pole with a pennant, 1 px wide, `h` tall from (x, y) down; the flag flies to the right (or left when `dir` is -1). */
@@ -419,13 +451,16 @@ export const KIND_COLORS: Partial<Record<SightKind, Record<string, string>>> = {
   mosque: { K: '#103a38', W: '#f7f0dd', w: '#cdc2a2', S: '#e3b53c', s: '#a07c18', Q: '#f0e7cd', q: '#e1d5b2' },
   synagogue: { K: '#1d2748', W: '#eaedf4', w: '#a9b3c9', B: '#8497bd', b: '#46598a', Q: '#dfe3ed', q: '#cbd2e0' },
   temple: { K: '#33100b', W: '#ecdcb4', w: '#b99f6e', P: '#c2392b', p: '#6c1a13', S: '#b52e22', s: '#7d1f17', Q: '#ebd1aa', q: '#ddbd8d' },
+  station: { K: '#2a2236', W: '#ecdcb4', w: '#c4ae80', B: '#7fa6b8', b: '#4b6a7d', R: '#b9523a', r: '#7e3524', l: '#bfe3ee', S: '#cfc8b8', s: '#8d8470', V: '#4b6fb5', Q: '#e0d9c8', q: '#c9bfa8' },
+  halt: { K: '#2a2236', B: '#7fa6b8', b: '#4b6a7d', l: '#e9e2cc', S: '#a39a86', s: '#6f6857', V: '#4b6fb5', Q: '#e0d9c8', q: '#c9bfa8' },
   townHall: { K: '#2a2540', W: '#cdbf9a', w: '#9c8f6c', B: '#8d92a1', b: '#4d5163', Q: '#ddd7c6', q: '#ccc4ae' },
 }
 const colorsOf = (k: SightKind): Record<string, string> => ({ ...SIGHT, ...(KIND_COLORS[k] ?? {}) })
 
 /** Body on a rounded paving plate along its foot, with two gold sparkles at the corners: the sight reads as a place worth the detour. */
 function onPlate(kind: SightKind, body: readonly string[]): string[] {
-  const monument = isMonumentKind(kind)
+  // A halt is a shelter, as small as a monument: no big plate.
+  const monument = isMonumentKind(kind) || kind === 'halt'
   const bw = body[0]?.length ?? 0
   const W = Math.max(bw + 10, monument ? MIN_W_MONUMENT : MIN_W_BUILDING) + ((Math.max(bw + 10, monument ? MIN_W_MONUMENT : MIN_W_BUILDING) - bw) % 2)
   const H = Math.max(body.length + 3, monument ? 0 : MIN_H_BUILDING)
@@ -487,12 +522,33 @@ function townHallTower(): string[] {
   return outlined(g)
 }
 
+/** The station's clock tower (task M1): spire with a gold ball, a pyramid roof, a big clock face of window glass (lit at night) and a shaft. 24 px wide, 58 tall. */
+function stationTower(): string[] {
+  const g = new Grid(24, 58)
+  g.rect(11, 0, 2, 3, 'G').rect(11, 2, 2, 1, 'g')
+  g.tri(11, 3, 9, 2, 1, 'B')
+  g.rect(12, 3, 1, 9, 'b')
+  g.rect(2, 12, 20, 2, 'l').rect(2, 14, 20, 1, 's')
+  g.rect(4, 15, 16, 20, 'W').rect(19, 15, 1, 20, 'w')
+  disc(g, 12, 25, 8, 'g')
+  disc(g, 12, 25, 7, 'G')
+  disc(g, 12, 25, 5, 'V')
+  g.rect(12, 21, 1, 5, 'K').rect(12, 25, 4, 1, 'K')
+  g.rect(12, 18, 1, 1, 'K').rect(12, 32, 1, 1, 'K').rect(5, 25, 1, 1, 'K').rect(19, 25, 1, 1, 'K')
+  g.rect(2, 35, 20, 2, 'l').rect(2, 37, 20, 1, 's')
+  g.rect(5, 38, 14, 14, 'W').rect(18, 38, 1, 14, 'w')
+  g.rect(8, 40, 2, 7, 'V').rect(14, 40, 2, 7, 'V')
+  g.rect(2, 52, 20, 3, 'S').rect(0, 55, 24, 3, 's')
+  return outlined(g)
+}
+
 /** Share of a sight's sprite (from the top) kept as the crown: the tower, dome, minaret, not the doors (task 93). */
 const CROWN_KEEP: Partial<Record<SightKind, number>> = { university: 0.58, school: 0.5, hospital: 0.42, church: 0.62, mosque: 0.6, synagogue: 0.42, temple: 0.55 }
 
 /** The crown: the top of the sight's body (or the town hall's tower) with a closing outline row, standing on the roof behind the façade tiles. */
 function crownRows(kind: SightKind): string[] {
   if (kind === 'townHall') return townHallTower()
+  if (kind === 'station') return stationTower()
   const body = SIGHT_BODIES[kind]
   const keep = CROWN_KEEP[kind]
   if (!keep) return body

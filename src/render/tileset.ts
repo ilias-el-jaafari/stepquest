@@ -133,6 +133,20 @@ function paintTree(ctx: Ctx, ox: number, oy: number) {
   rect(ctx, ox + 5, oy + 14, 6, 1, P.treeDark)
 }
 
+/** Railway gravel: two greys, a hash of grains and a few darker stones, so the rails and sleepers read on top. */
+function paintBallast(ctx: Ctx, ox: number, oy: number, variant: number) {
+  rect(ctx, ox, oy, 16, 16, P.ballastA)
+  for (let k = 0; k < 14; k++) {
+    const h = tileHash(variant * 31 + k * 7, k * 13 + variant)
+    rect(ctx, ox + (h % 15), oy + ((h >>> 4) % 15), 2, 1, k % 3 === 0 ? P.ballastLight : P.ballastB)
+  }
+  for (let k = 0; k < 4; k++) {
+    const h = tileHash(variant * 17 + k * 5 + 3, k * 29 + variant * 3)
+    rect(ctx, ox + (h % 14), oy + ((h >>> 5) % 14), 2, 2, P.ballastStone)
+    rect(ctx, ox + (h % 14), oy + ((h >>> 5) % 14), 1, 1, P.ballastB)
+  }
+}
+
 function paintPark(ctx: Ctx, ox: number, oy: number, m8: number, variant: number, style: number, deco: number) {
   const name = PARK_STYLES[style] ?? 'park'
   switch (name) {
@@ -155,6 +169,8 @@ function paintPark(ctx: Ctx, ox: number, oy: number, m8: number, variant: number
       for (let y = 2; y < 16; y += 5) ctx.fillRect(ox, oy + y, 16, 1)
       paintSmallTree(ctx, ox + 3, oy + 2)
       return
+    case 'ballast':
+      return paintBallast(ctx, ox, oy, variant)
     case 'cemetery':
       rect(ctx, ox, oy, 16, 16, P.grassB)
       for (const [x, y] of [[3, 3], [10, 3], [3, 10], [10, 10]] as const) {

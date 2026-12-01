@@ -10,12 +10,12 @@ import { FEATURE_KINDS, LANDMARK_KINDS, type OsmData, type OsmWay, type Poi } fr
  * Version 6 adds the areas of sights (`gr`: rows `[kind, mode (0 grounds, 1 footprint), length, lat1e6, lon1e6, ...]`). Version 5 adds sights (`sg`, `sgn`). Version 3 adds street names and safety flags per way (`wn`, `ws`), industrial
  * land rings (`ind`, node indices) and lively places (`act`, lat/lon 1e6 pairs).
  * Version 4 adds the bridge flag and multipolygon holes (`holes`: per way index,
- * delta-encoded node rings). Decoding accepts versions 1 to 5 and rejects
+ * delta-encoded node rings). Decoding accepts versions 1 to 7 and rejects
  * anything inconsistent with a {@link CorruptDataError}; encoding always writes
  * {@link CODEC_VERSION}.
  */
 export type CompactOsm = {
-  v: 1 | 2 | 3 | 4 | 5 | 6
+  v: 1 | 2 | 3 | 4 | 5 | 6 | 7
   bbox: [number, number, number, number]
   timestamp: string
   source: OsmData['source']
@@ -42,7 +42,7 @@ export type CompactOsm = {
 }
 
 /** Version written by {@link encodeOsm}. The area cache keys include it, so a change here retires old entries. */
-export const CODEC_VERSION = 6
+export const CODEC_VERSION = 7
 
 /** Thrown by {@link decodeOsm} for data that is not a map extract this code wrote (damaged cache, other version). */
 export class CorruptDataError extends Error {
@@ -193,7 +193,7 @@ function validate(c: CompactOsm): void {
     throw new CorruptDataError(`Corrupt map data: ${what}`)
   }
   if (!c || typeof c !== 'object') bad('not an object')
-  if (c.v !== 1 && c.v !== 2 && c.v !== 3 && c.v !== 4 && c.v !== 5 && c.v !== 6) throw new CorruptDataError(`Unsupported map data version ${String(c.v)}`)
+  if (c.v !== 1 && c.v !== 2 && c.v !== 3 && c.v !== 4 && c.v !== 5 && c.v !== 6 && c.v !== 7) throw new CorruptDataError(`Unsupported map data version ${String(c.v)}`)
   if (!Array.isArray(c.bbox) || c.bbox.length !== 4 || !c.bbox.every(isNum)) bad('bbox')
   if (!Array.isArray(c.dlat) || !Array.isArray(c.dlon) || c.dlat.length !== c.dlon.length) bad('coordinates')
   if (!c.dlat.every(isNum) || !c.dlon.every(isNum)) bad('coordinates')

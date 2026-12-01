@@ -2,7 +2,7 @@
  * Sights (landmarks spec): places worth a look along the route. Order matters: the index is stored in the
  * compact codec. Append only.
  */
-export const SIGHT_KINDS = ['university', 'school', 'hospital', 'church', 'mosque', 'synagogue', 'temple', 'townHall', 'tower', 'arch', 'statue', 'fountain'] as const
+export const SIGHT_KINDS = ['university', 'school', 'hospital', 'church', 'mosque', 'synagogue', 'temple', 'townHall', 'tower', 'arch', 'statue', 'fountain', 'station', 'halt'] as const
 export type SightKind = (typeof SIGHT_KINDS)[number]
 
 /** Generic monument designs; only these compete for the two "best-known monument" places. */

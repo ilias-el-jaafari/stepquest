@@ -207,6 +207,7 @@ describe('the bundled demo is unchanged (66.1)', () => {
     }
     for (const a of [g.layers, g.terrain, g.style, g.barrier]) feed(a)
     feed(new TextEncoder().encode(JSON.stringify(g.rails)))
-    expect(`${h.toString(16)} ${g.cols}x${g.rows}`).toBe('3a0ae8df 635x645')
+    expect(`${h.toString(16)} ${g.cols}x${g.rows}`).// Task M1 (requirement 29): 11 demo tiles beside tram tracks became ballast; the hash was 3a0ae8df before.
+    toBe('f71697cb 635x645')
   })
 })

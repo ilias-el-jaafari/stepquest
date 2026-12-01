@@ -435,3 +435,18 @@ Measured on the harness of "Frame performance" (390 × 844 at 3×, 4× CPU throt
 3. THE SYSTEM SHALL keep far-pan on that harness at 43 fps or more (median of five runs 49.2, lowest 43.6) with the golden frames unchanged.
     - _Requirements: 21, 24, 26.6_
 
+### Requirement 29 (task M1): Railway ground, no houses under tracks
+
+**User Story:** As a walker passing a railway station, I want the tracks to lie on gravel and platforms, not across the roofs of houses, so that the map looks like the place.
+
+Cause (measured on the z14 tile of València Nord, 8174/6234): the tile holds the station as one `building` polygon of about 95 × 200 m that rails cross (9 rail lines meet it), a yard shed of about 125 × 400 m that rails cross, and a `landuse` polygon of class `railway`, which `omt.ts` dropped. Every building tile became a house lot and the rails were drawn over them.
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL read `landuse` class `railway` (OSM `landuse=railway`) as railway ground: a park-kind area of style `ballast`, painted as gravel. No building tile exists inside it: building polygons inside railway ground (sheds, signal boxes) are not rasterized as buildings.
+2. THE SYSTEM SHALL treat a building polygon that an above-ground rail line crosses or enters as railway infrastructure (a station hall, platform canopy or shed): every tile of it within `RAIL_SHED_TILES` (3) tiles of a rail line becomes ballast. Every other building tile whose centre lies within `RAIL_BED_TILES` (1) tile of a rail line becomes ballast too. Tunnels, and rails cut at a bridge, are not rail lines here.
+3. THE SYSTEM SHALL apply 1 and 2 whatever the route, in the rasterizer, for every source (vector tiles, Overpass, the bundled extract), so no house, garden, fence, tree of a lot or landmark is placed on a ballast tile, and in a streamed world the houses of a cell never reach onto ballast.
+4. THE SYSTEM SHALL draw ballast as gravel with sleeper-free ground so the rails (sleepers, steel) read on it, with no Halloween decor and no fireflies on it.
+5. THE SYSTEM SHALL do this once per cell when it is rasterized, never per frame, and SHALL NOT change the walking graph, the safety flags or the night weights (railway land stays "industrial" for routing exactly as before).
+6. THE SYSTEM SHALL test (property tests, fixture-free): for arbitrary rails and building rectangles no house tile lies within `RAIL_BED_TILES` of a rail line or inside railway ground; a building far from every rail is untouched; a building crossed by a rail loses the tiles within `RAIL_SHED_TILES` of it; tunnels clear nothing.
+7. THE SYSTEM SHALL draw a railway platform polygon (`transportation` class `path`, subclass `platform`; OSM `railway=platform`) as paved ground beside the tracks (plaza paving), never walkable and never part of the walking graph; platform lines are not drawn.

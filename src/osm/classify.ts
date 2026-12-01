@@ -12,7 +12,7 @@ const NEVER_WALK = new Set(['motorway', 'motorway_link', 'trunk', 'trunk_link', 
 const FOOT_YES = new Set(['yes', 'designated', 'permissive', 'official'])
 const PARK_LEISURE = new Set(['park', 'garden', 'pitch', 'playground', 'dog_park', 'common', 'recreation_ground'])
 const PARK_LANDUSE = new Set([
-  'grass', 'recreation_ground', 'meadow', 'farmland', 'orchard', 'forest', 'village_green', 'allotments', 'cemetery',
+  'grass', 'recreation_ground', 'meadow', 'farmland', 'orchard', 'forest', 'village_green', 'allotments', 'cemetery', 'railway',
 ])
 const PARK_NATURAL = new Set(['wood', 'scrub', 'grassland', 'heath'])
 const WATERWAYS = new Set(['river', 'stream', 'canal', 'ditch', 'drain', 'riverbank'])
@@ -29,6 +29,8 @@ export function isRailTrack(tags: Tags): boolean {
 export function classifyWay(tags: Tags): FeatureKind | undefined {
   // Tracks win over any highway tag: they are drawn as rails and are never walkable.
   if (isRailTrack(tags)) return isTunnel(tags) ? undefined : 'rail'
+  // A railway platform is paved ground beside the tracks (drawn as plaza paving, never walked: it has no highway tag).
+  if (tags.railway === 'platform' && !tags.highway) return 'path'
   const hw = tags.highway
   if (hw) {
     if (ROAD_HIGHWAYS.has(hw)) return 'road'
@@ -49,7 +51,7 @@ export function classifyWay(tags: Tags): FeatureKind | undefined {
 const BARRIERS = new Set(['fence', 'hedge', 'wall'])
 
 /** Park styles drawn differently (tall grass, flower gardens, sports pitches, woods…). */
-export type ParkStyle = 'park' | 'garden' | 'grass' | 'pitch' | 'playground' | 'wood' | 'farmland' | 'orchard' | 'cemetery'
+export type ParkStyle = 'park' | 'garden' | 'grass' | 'pitch' | 'playground' | 'wood' | 'farmland' | 'orchard' | 'cemetery' | 'ballast'
 
 export function parkStyle(tags: Tags): ParkStyle {
   switch (tags.leisure) {
@@ -74,6 +76,8 @@ export function parkStyle(tags: Tags): ParkStyle {
       return 'wood'
     case 'cemetery':
       return 'cemetery'
+    case 'railway':
+      return 'ballast'
   }
   if (tags.natural === 'wood' || tags.natural === 'scrub') return 'wood'
   if (tags.natural === 'grassland' || tags.natural === 'heath') return 'grass'
@@ -88,7 +92,7 @@ export function wayStyle(kind: FeatureKind, tags: Tags): string | undefined {
     case 'barrier':
       return tags.barrier
     case 'path':
-      return tags.place === 'square' || (tags.highway === 'pedestrian' && tags.area === 'yes') ? 'plaza' : undefined
+      return tags.place === 'square' || tags.railway === 'platform' || (tags.highway === 'pedestrian' && tags.area === 'yes') ? 'plaza' : undefined
     case 'building': {
       const b = tags.building
       if (b === 'industrial' || b === 'warehouse' || b === 'barn' || b === 'greenhouse' || b === 'roof') return 'industrial'
@@ -118,7 +122,7 @@ export function isWalkable(tags: Tags): boolean {
 /** Whether a closed way should be filled as a polygon. */
 export function isArea(kind: FeatureKind, tags: Tags, closed: boolean): boolean {
   if (!closed) return false
-  if (kind === 'road' || kind === 'path') return tags.area === 'yes' || tags.place === 'square'
+  if (kind === 'road' || kind === 'path') return tags.area === 'yes' || tags.place === 'square' || tags.railway === 'platform'
   return kind !== 'waterway' && kind !== 'barrier' && kind !== 'rail'
 }
 

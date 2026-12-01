@@ -1,5 +1,6 @@
 import { SAFETY_LIT, type OsmData, type OsmWay } from '../osm/types.ts'
 import { BARRIERS, BUILDING_STYLES, Layer, PARK_STYLES, TileGrid } from './grid.ts'
+import { RAIL_BED_TILES, RAIL_SHED_TILES, railMask, ringCrossedByRails } from './railGround.ts'
 
 export type Pt = { x: number; y: number }
 
@@ -286,6 +287,7 @@ export function cutRailsAtBridges(rails: readonly Pt[][], bridge: (tx: number, t
 export function rasterizeOsm(grid: TileGrid, data: OsmData): TileGrid {
   const order: Record<OsmWay['kind'], number> = { park: 0, water: 1, waterway: 2, building: 3, road: 4, path: 5, barrier: 6, rail: 7 }
   const bounds: Bounds = { cols: grid.cols, rows: grid.rows }
+  const buildings: Pt[][][] = []
   // Big parks first so gardens and pitches inside them keep their own style.
   const parkArea = new Map<OsmWay, number>()
   for (const way of data.ways) if (way.kind === 'park') parkArea.set(way, polygonArea(wayPoints(grid, data, way)))
@@ -319,9 +321,12 @@ export function rasterizeOsm(grid: TileGrid, data: OsmData): TileGrid {
         break
       case 'building': {
         const style = Math.max(0, BUILDING_STYLES.indexOf((way.sub ?? 'block') as (typeof BUILDING_STYLES)[number]))
+        buildings.push(rings)
         fillRings(
           rings,
           (tx, ty) => {
+            // Railway land (a yard, its sheds and signal boxes) is gravel, never a building.
+            if (isBallast(grid, tx, ty)) return
             grid.add(tx, ty, Layer.building)
             if (style) grid.set(grid.style, tx, ty, style)
           },
@@ -370,6 +375,7 @@ export function rasterizeOsm(grid: TileGrid, data: OsmData): TileGrid {
     }
   }
   if (grid.rails.length && data.ways.some((w) => w.bridge)) grid.rails = cutRailsAtBridges(grid.rails, (tx, ty) => grid.bridgeAt(tx, ty))
+  if (grid.rails.length && buildings.length) clearRailBuildings(grid, buildings, bounds)
   grid.resolveTerrain()
   grid.pois = data.pois ?? []
   return grid
@@ -384,4 +390,38 @@ export function polygonArea(points: Pt[]): number {
 
 export function buildTileGrid(data: OsmData, metresPerTile?: number): TileGrid {
   return rasterizeOsm(new TileGrid(data.bbox, metresPerTile), data)
+}
+
+const BALLAST = PARK_STYLES.indexOf('ballast')
+
+function isBallast(grid: TileGrid, tx: number, ty: number): boolean {
+  if (!grid.inBounds(tx, ty)) return false
+  const i = grid.index(tx, ty)
+  return ((grid.layers[i] ?? 0) & Layer.park) !== 0 && grid.style[i] === BALLAST
+}
+
+/**
+ * Railway ground under buildings (requirement 29.2): a building tile within `RAIL_BED_TILES` of a rail line
+ * becomes ballast, and so does every tile within `RAIL_SHED_TILES` of one in a building a rail crosses (a
+ * station hall, a platform canopy, a shed). Ballast is a park tile, so no house, lot or landmark stands on it.
+ */
+function clearRailBuildings(grid: TileGrid, buildings: readonly Pt[][][], bounds: Bounds): void {
+  const bed = railMask(grid.rails, grid.cols, grid.rows, RAIL_BED_TILES)
+  let shed: Uint8Array | undefined
+  for (const rings of buildings) {
+    const outer = rings[0]
+    if (!outer) continue
+    const crossed = ringCrossedByRails(outer, grid.rails)
+    const mask = crossed ? (shed ??= railMask(grid.rails, grid.cols, grid.rows, RAIL_SHED_TILES)) : bed
+    fillRings(
+      rings,
+      (tx, ty) => {
+        const i = grid.index(tx, ty)
+        if (!mask[i]) return
+        grid.layers[i] = ((grid.layers[i] ?? 0) & ~Layer.building) | Layer.park
+        grid.style[i] = BALLAST
+      },
+      bounds,
+    )
+  }
 }

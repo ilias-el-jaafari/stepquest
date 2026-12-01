@@ -69,3 +69,15 @@ Verification (task 92.7): ES 390×844 @2x in `shots/I4-campus-es-390x844-{day,ni
   - _Requirements: L13, L14_
 - [x] 93.5 Goldens, `npm test`, `npx tsc -b`, `npm run lint`, `npm run build`; ES 390×844 shots `I5-campus-es-390x844-{day,night}.png`, `I5-townhall-es-390x844-{day,night}.png`; benchmark twice
   - _Requirements: all_
+
+## Railway stations and halts (task M1, requirement L16)
+
+- [x] M1.5 Spec first: requirement L16, design "Stations and halts", `visual-style.md` railway section (with map-rendering task M1.1)
+  - _Requirements: L16_
+- [x] M1.6 Tests first: `classify.test.ts` (station, halt; not subway, tram, bus), `grounds`/`campus.test.ts` (station linking, station map: building inside the footprint only, never on ballast or rail bed, platforms beside tracks, growth), `campusArt.test.ts` and `art.test.ts` (station art for every size, night layer, halt sprite), codec round trip, i18n parity
+  - _Requirements: L16.8_
+- [x] M1.7 `types.ts`, `classify.ts`, `omt.ts` (poi), `codec.ts` v7, `campus.ts`, `place.ts`, `campusArt.ts`, `art.ts`, `sightLayer.ts`, i18n
+  - _Requirements: L16.1 to L16.7_
+- [x] M1.8 Goldens on purpose; `npm test`, `TZ=UTC CI=true npx vitest run`, `npx tsc -b`, `npm run lint`, `npm run build`; ES 390×844 shots `M1-station-after-es-390x844-{day,night}.png` (route past València Nord); benchmark once
+  - _Requirements: all_
+

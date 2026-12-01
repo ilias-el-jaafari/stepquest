@@ -1,4 +1,5 @@
 import { Terrain, type TileGrid } from '../tiles/grid.ts'
+import { railMask, railsNear, RAIL_BED_TILES } from '../tiles/railGround.ts'
 import { spriteSize } from './art.ts'
 import type { SightKind, SightMark } from './types.ts'
 
@@ -21,7 +22,7 @@ export function footprint(kind: SightKind): { w: number; h: number } {
   return { w: Math.ceil(s.w / 16), h: Math.ceil(s.h / 16) }
 }
 
-function free(grid: TileGrid, x: number, y: number, w: number, h: number, keep: ReadonlySet<number>, taken: ReadonlySet<number>): boolean {
+function free(grid: TileGrid, x: number, y: number, w: number, h: number, keep: ReadonlySet<number>, taken: ReadonlySet<number>, bed?: { x0: number; y0: number; w: number; mask: Uint8Array }): boolean {
   for (let j = y; j < y + h; j++) {
     for (let i = x; i < x + w; i++) {
       if (!grid.inBounds(i, j)) return false
@@ -30,6 +31,8 @@ function free(grid: TileGrid, x: number, y: number, w: number, h: number, keep: 
       const t = grid.terrain[k]
       if (t === Terrain.road || t === Terrain.path || t === Terrain.crossing || t === Terrain.water) return false
       if (keep.has(k) || taken.has(k)) return false
+      // Never on the bed of a track (landmarks L16.6).
+      if (bed && bed.mask[(j - bed.y0) * bed.w + (i - bed.x0)]) return false
     }
   }
   return true
@@ -48,10 +51,17 @@ export function placeSights(marks: readonly SightMark[], grid: TileGrid, keep: R
     const { w, h } = footprint(mark.kind)
     const cx = Math.floor(t.x) - Math.floor(w / 2)
     const cy = Math.floor(t.y) - h + 1
+    // The rail bed around the search area, when there are tracks near.
+    const reach = PLACE_RADIUS + Math.max(w, h) + 1
+    const near = grid.rails.length ? railsNear(grid.rails, cx - reach, cy - reach, cx + reach, cy + reach) : []
+    const win = { x0: Math.max(0, cx - reach), y0: Math.max(0, cy - reach), w: 0, h: 0 }
+    win.w = Math.min(grid.cols, cx + reach + w) - win.x0
+    win.h = Math.min(grid.rows, cy + reach + h) - win.y0
+    const bed = near.length && win.w > 0 && win.h > 0 ? { x0: win.x0, y0: win.y0, w: win.w, mask: railMask(near, grid.cols, grid.rows, RAIL_BED_TILES, win) } : undefined
     for (const [dx, dy] of OFFSETS) {
       const x = cx + dx
       const y = cy + dy
-      if (!free(grid, x, y, w, h, keep, taken)) continue
+      if (!free(grid, x, y, w, h, keep, taken, bed)) continue
       for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) taken.add(j * grid.cols + i)
       out.push({ mark, kind: mark.kind, x, y, w, h })
       break

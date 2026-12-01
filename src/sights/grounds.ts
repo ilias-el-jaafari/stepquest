@@ -28,7 +28,7 @@ export function groundKind(landuseClass: string | undefined): SightKind | undefi
 }
 
 /** Sights whose building is their footprint (everything but monuments, which are points). */
-export const hasFootprint = (k: SightKind): boolean => !['tower', 'arch', 'statue', 'fountain'].includes(k)
+export const hasFootprint = (k: SightKind): boolean => !['tower', 'arch', 'statue', 'fountain', 'halt'].includes(k)
 
 /** Pieces of one polygon: rings that share an end point (rounded to 1e-6°) are one group. Order-independent. */
 export function groupPieces(pieces: readonly Ground[]): Ground[][] {

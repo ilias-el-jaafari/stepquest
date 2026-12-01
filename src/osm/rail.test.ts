@@ -21,7 +21,9 @@ describe('tram, metro and train tracks', () => {
     expect(classifyWay({ railway: 'subway', tunnel: 'no', layer: '-1' })).toBe('rail')
     expect(classifyWay({ railway: 'subway', tunnel: 'yes' })).toBeUndefined()
     expect(classifyWay({ railway: 'subway', layer: '-2' })).toBeUndefined()
-    expect(classifyWay({ railway: 'platform' })).toBeUndefined()
+    // A platform is paved ground beside the tracks (task M1): a plaza-style area, never walkable.
+    expect(classifyWay({ railway: 'platform' })).toBe('path')
+    expect(isWalkable({ railway: 'platform' })).toBe(false)
     expect(isArea('rail', { railway: 'tram' }, true)).toBe(false)
   })
 

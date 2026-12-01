@@ -83,6 +83,9 @@ export function sightFromPoi(p: Record<string, unknown>, lat: number, lon: numbe
   if (cls === 'hospital' && sub === 'hospital') return build('hospital', lat, lon, { name, rank })
   if (cls === 'place_of_worship') return build(worshipKind(sub), lat, lon, { name, rank })
   if (cls === 'town_hall' && sub === 'townhall') return build('townHall', lat, lon, { name, rank })
+  // Railway stations and halts; metro entrances, tram stops and bus stops are not sights.
+  if (cls === 'railway' && sub === 'station') return build('station', lat, lon, { name, rank })
+  if (cls === 'railway' && sub === 'halt') return build('halt', lat, lon, { name, rank })
   const mc = monumentClassOf(cls)
   if (mc && name) return build(monumentStyle(mc, name), lat, lon, { name, rank, monument: mc })
   return undefined
@@ -105,6 +108,8 @@ export function sightFromTags(tags: Tags, lat: number, lon: number): Sight | und
     case 'townhall':
       return build('townHall', lat, lon, { name, ...flags })
   }
+  if (tags.railway === 'station' || (tags.public_transport === 'station' && tags.station !== 'bus' && tags.station !== 'subway' && tags.amenity !== 'bus_station' && !tags.subway)) return build('station', lat, lon, { name, ...flags })
+  if (tags.railway === 'halt') return build('halt', lat, lon, { name, ...flags })
   if (tags.building === 'cathedral' || tags.building === 'church' || tags.building === 'chapel') return build('church', lat, lon, { name, ...flags })
   if (tags.building === 'mosque') return build('mosque', lat, lon, { name, ...flags })
   if (tags.building === 'synagogue') return build('synagogue', lat, lon, { name, ...flags })

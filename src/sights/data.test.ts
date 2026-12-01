@@ -44,7 +44,7 @@ describe('codec', () => {
     const data = tileToOsm(tile(), T)
     const compact = encodeOsm(data)
     expect(compact.v).toBe(CODEC_VERSION)
-    expect(CODEC_VERSION).toBe(6)
+    expect(CODEC_VERSION).toBe(7)
     const back = decodeOsm(JSON.parse(JSON.stringify(compact)))
     expect(back.sights).toHaveLength(data.sights!.length)
     for (const s of data.sights!) {

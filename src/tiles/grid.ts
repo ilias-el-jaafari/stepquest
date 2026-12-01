@@ -35,7 +35,7 @@ export const Terrain = {
 } as const
 
 /** Park styles stored per tile in TileGrid.style (index into this list). */
-export const PARK_STYLES = ['park', 'garden', 'grass', 'pitch', 'playground', 'wood', 'farmland', 'orchard', 'cemetery'] as const
+export const PARK_STYLES = ['park', 'garden', 'grass', 'pitch', 'playground', 'wood', 'farmland', 'orchard', 'cemetery', 'ballast'] as const
 export type ParkStyleName = (typeof PARK_STYLES)[number]
 
 /** Building styles stored per building tile in TileGrid.style. */

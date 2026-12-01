@@ -101,6 +101,11 @@ export const P = {
   avoid: '#ffb000',
   avoidBand: '#1b1a2e',
   noEntry: '#d62839',
+  /** Gravel of railway ground (ballast park style): lighter than the rail bed so the rails read on it. */
+  ballastA: '#aaa493',
+  ballastB: '#968f7e',
+  ballastLight: '#c2bcab',
+  ballastStone: '#756f62',
   railBed: '#8a8478',
   railSleeper: '#6b4a2b',
   railSteel: '#d8dce6',

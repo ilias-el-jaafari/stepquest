@@ -56,6 +56,8 @@ export function transportationTags(p: Record<string, unknown>, polygon: boolean)
   }
   if (cls === 'path') {
     if (!sub) return undefined
+    // Station platforms: only the polygons are drawn (as paving beside the tracks), never walked.
+    if (sub === 'platform') return polygon ? { railway: 'platform' } : undefined
     tags.highway = sub
     if (polygon) tags.area = 'yes'
     return tags
@@ -108,6 +110,8 @@ function landuseTags(p: Record<string, unknown>): Tags | undefined {
       return { leisure: 'playground' }
     case 'cemetery':
       return { landuse: 'cemetery' }
+    case 'railway':
+      return { landuse: 'railway' }
     default:
       return undefined
   }

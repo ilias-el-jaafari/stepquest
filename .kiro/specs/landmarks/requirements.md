@@ -107,3 +107,19 @@ A walk should show what is worth seeing on it. StepQuest draws a few **sights** 
 ### Requirement L15: Tests (task 93)
 
 1. THE SYSTEM SHALL test: variants are deterministic and differ between adjacent buildings; the entrance faces the nearest street; the town hall footprint has at least `3 × LOT_TILES` tiles and covers no street, plaza, path, crossing, water or route tile; each kind has its iconic feature flags; no text is drawn; building roles lie only inside the area (and the grown footprint), entrance steps and plaza only on free tiles.
+
+### Requirement L16 (task M1): Railway stations and halts
+
+**User Story:** As a walker who passes a railway station, I want to see a station (a long building with a clock, a marquee and platforms beside the tracks), so that the place reads as a station and not as a row of houses with rails across them.
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL add two sight kinds, `station` (OpenMapTiles `poi` class `railway`, subclass `station`; OSM `railway=station`, or `public_transport=station` that is not a bus station) and `halt` (subclass `halt`; `railway=halt`). Metro entrances (`subway`), tram stops and bus stops are not sights. The two kinds are appended to `SIGHT_KINDS`, so stored indexes stay valid, and the codec version becomes 7 so cached tiles are read again with them.
+2. THE SYSTEM SHALL give a `station` a footprint like the other buildings (L10.1: the building polygon that holds its point, else the nearest within 25 m) and a `halt` none: a halt is a fixed small sprite (a platform shelter with a bench, a roof and a lamp) on a paving plate. Both follow L2 (only along the route), L5 (placement, scene cache, night) and L6 (Wisp), with kind lines in both languages.
+3. THE SYSTEM SHALL NOT make railway ground part of a station building: tiles that are ballast (map-rendering requirement 29), or lie within `RAIL_BED_TILES` of a rail line, are left out of the area and never taken by growth, so the rails stay visible on gravel. A station footprint smaller than 40 tiles grows on free tiles to that size (L14.1 rules), never over the route, a street, ballast or a rail bed. Tiles of the area within `RAIL_SHED_TILES` of a rail line that are not rail bed become **platform** tiles: concrete with a yellow safety line on the side that faces the track and a canopy over the other half.
+4. THE SYSTEM SHALL draw the station building long and low: a barrel-vault roof (steel-blue panels with ribs and a glass skylight band), a cream façade with arched windows, a brick-red marquee over the entrance (`canopy` on the entrance tile, no sign), and a crown that is a clock tower with a lit clock face. Variants differ in roof colour. No name, logo, emblem or lettering of any real operator; nothing traced from a real station.
+5. THE SYSTEM SHALL light the windows, the clock and the marquee at night like the other special buildings, with the same halo.
+6. THE SYSTEM SHALL keep a fixed sprite (a halt, or a station whose area could not be built) off tiles within `RAIL_BED_TILES` of a rail line, so a shelter never stands on the tracks.
+7. Wisp: `ghost.sight.station` and `ghost.sight.halt` (no names), and `sight.kind.station` and `sight.kind.halt` for the summary, in English and Spanish, in the copy voice.
+8. THE SYSTEM SHALL test: classification of the two kinds (and not of subway, tram and bus stops); station linking to the building that holds or is nearest to its point and joining pieces cut by the tile edge; the station map (building only inside the footprint and the growth, never on ballast, rail bed, street or route; platform only beside tracks); station art present for every footprint size and shape (a property test) and only inside the area; a lit (night) layer with windows and the clock; the codec round trip with the new kinds; i18n parity.
+

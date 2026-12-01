@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { Dir8 } from '../tiles/autotile.ts'
-import { Layer, Terrain, TileGrid } from '../tiles/grid.ts'
+import { Layer, PARK_STYLES, Terrain, TileGrid } from '../tiles/grid.ts'
 import type { House } from '../town/layout.ts'
 import { WATER_FRAMES, waterFrame } from './MapRenderer.ts'
 import { P } from './palette.ts'
@@ -213,5 +213,25 @@ describe('houses', () => {
     expect(shop.count(a)).toBeGreaterThan(0)
     expect((32 >>> 5) % 3).not.toBe(0)
     expect(plain.count(a)).toBe(0)
+  })
+})
+
+describe('ballast (railway ground)', () => {
+  const style = PARK_STYLES.indexOf('ballast')
+  const gravel = (variant: number, m8 = 255) => paint({ terrain: Terrain.park, style, variant, m8 })
+  it('is gravel in the ballast colours only: no grass, no tree, the same every time', () => {
+    for (let v = 0; v < 8; v++) {
+      const a = gravel(v)
+      expect(a.px).toEqual(gravel(v).px)
+      const colours = new Set(a.px)
+      expect([...colours].every((c) => ([P.ballastA, P.ballastB, P.ballastLight, P.ballastStone] as string[]).includes(c))).toBe(true)
+      expect(a.count(P.ballastA)).toBeGreaterThan(100)
+      expect(a.count(P.ballastB) + a.count(P.ballastStone)).toBeGreaterThan(10)
+    }
+  })
+  it('varies from tile to tile and has no outline on open edges (it blends with the ground)', () => {
+    expect(new Set([0, 1, 2, 3, 4, 5, 6, 7].map((v) => gravel(v).px.join()))).toHaveProperty('size', 8)
+    const open = gravel(3, 0)
+    expect(open.px.every((c) => c !== P.ink)).toBe(true)
   })
 })

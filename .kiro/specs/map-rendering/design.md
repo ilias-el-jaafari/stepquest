@@ -1024,3 +1024,24 @@ The pan phase now also draws about 2.5 times the decor of before (task 89.12), s
 - Time-slicing cell assembly (`paint`, `cellFromTiles`): about 0.5 s per 15 s of the profile, already one cell per task with a yield. It is the largest remaining main-thread item after the scene blit.
 - A lower backing resolution at far zoom (the blit is the largest single cost, 0.65 s): would change every far-zoom golden and the crispness rule.
 
+## Railway ground (requirement 29, task M1)
+
+### What was wrong
+
+Decoded the real z14 tile of València Nord (8174/6234, one request with a descriptive User-Agent). Near the station: `poi` `railway/station` (1), `railway/subway` and `tram_stop`; `transportation` `rail/rail` with `service` siding, crossover or yard (about 40 lines), `path/platform` polygons (11); `landuse` `railway` (1 polygon, from about 90 m south of the station building to the south edge of the tile); `building` polygons with only `render_height`. Two real building polygons are crossed by rails: the station building (204 × 430 tile units, about 95 × 200 m, `render_height` 8) and a yard shed (269 × 861 units, about 125 × 400 m, height 5); seven more building centroids lie inside the railway landuse. So the houses under the tracks were **real building polygons**, not filler: a station hall and sheds are drawn by the map as buildings, `town/` cuts every building tile into house lots, and `drawRails` paints the rails over the roofs. The `landuse` polygon was dropped by `landuseTags`, and the station point lies 1.4 m outside the hall polygon (the 25 m footprint reach of L10 covers that).
+
+### Decision
+
+Fix it in the rasterizer, where every source goes through, so the town layout needs no change: a tile that is railway ground is not a building tile, so `analyseBlocks` never sees it.
+
+1. `landuseTags` maps class `railway` to `landuse=railway`; `classifyWay` gives it kind `park`, `parkStyle` the style `ballast` (new last entry of `PARK_STYLES`, so stored indexes stay valid). `rasterizeOsm` fills parks first (order 0), so the ballast of the yard is already in the grid when buildings are filled; a building tile on ballast is skipped.
+2. After all ways, with the final rails (bridges cut, tunnels never added), `clearRailBuildings` (`src/tiles/railGround.ts`) visits each recorded building ring: the ring is "crossed" when a rail vertex lies in it or a rail segment crosses an edge (bounding-box pre-test). Tiles of a crossed ring within `RAIL_SHED_TILES` of a rail, and tiles of any ring within `RAIL_BED_TILES`, lose `Layer.building` and get `Layer.park` with style `ballast`. Distance is the centre of the tile to the segment (`thickSegment`).
+3. A streamed cell rasterizes its window with the cell's data, so rails and buildings of one cell agree; `housesOn` is the AND of the owner's scratch terrain and the window terrain, so a house never lands on ballast. A rail in the next cell can miss a building at the very border; the effect is a few tiles and is accepted.
+4. Ballast is painted by `paintPark` (case `ballast`): gravel grain in two greys with a few darker stones, no outline. `decor` and `fireflies` keep a list of styles they accept, so ballast is excluded without a change. The 1 px overview still draws park colour for it.
+
+### Alternatives rejected
+
+- *Drop buildings under rails in `town/`*: the layout sees tiles, not rails, and a cell would need the rails of its neighbours; the same fix twice (campus, decor).
+- *Delete every building that touches a rail*: removes the whole station hall and a 400 m shed, leaving an empty field; the near-rail strip keeps the part of a big polygon that is far from the tracks, where the station sight (landmarks L16) can stand.
+- *A new `Terrain` value*: touches every `switch` over terrain (painters, overview, decor, routing); a park style costs one case.
+

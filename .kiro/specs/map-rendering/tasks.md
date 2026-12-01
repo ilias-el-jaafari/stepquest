@@ -295,3 +295,17 @@ Part of the StepQuest specs; see [../README.md](../README.md). Task numbers are 
 
 
 - [x] 86.5 CI-only failure of `nightRender.test.ts` ("pool and post images", 1116 > 136 on GitHub Actions, green locally). Root cause: `ChunkLayer.draw` paints a second chunk only while `CHUNK_BUDGET_MS` (6 ms of `performance.now()`) lasts, and the recording canvas counts every `drawImage` of chunk painting (about 1,000 per chunk) as a "glow". On a slower runner the cold day render painted one chunk and the warmer night render painted two, so `night - day` gained a whole chunk. No state leaked between tests and there is no regression in the lamp code. Fix: the test pins the clock (`frozen` paints every visible chunk, `slow` paints one per frame) and sets the decor explicitly (`setDecor`, never the stored setting or URL), so the lamp budget is checked with decor off and under both clocks. Reproduced by giving the day render a slow clock: 4,303 > 136 on the old test. Rule: a test that counts draw calls must not run on the real frame-budget clock.
+
+## Railway ground (task M1, requirement 29)
+
+- [x] M1 No houses under tracks
+  - [x] M1.1 Spec first: requirement 29, design "Railway ground", `visual-style.md`
+    - _Requirements: 29.1 to 29.6_
+  - [x] M1.2 Tests first: `src/tiles/railGround.test.ts` (property tests: no building tile near a rail or in railway ground, far buildings untouched, crossed buildings lose the strip, tunnels clear nothing), `omt.test.ts` (landuse railway), `tileArt.test.ts` (ballast tile)
+    - _Requirements: 29.6_
+  - [x] M1.3 `PARK_STYLES` + `parkStyle`, `omt.ts`, `rasterize.ts`, `railGround.ts`, `tileset.ts` painter; codec version 7
+    - _Requirements: 29.1 to 29.5_
+  - [x] M1.4 Goldens on purpose, `npm test`, `TZ=UTC CI=true npx vitest run`, `npx tsc -b`, `npm run lint`, `npm run build`; ES 390×844 before/after `M1-station-{before,after}-es-390x844-{day,night}.png`; night walk benchmark
+    - _Requirements: all_
+
+Verification (task M1.4): ES 390×844 @2x in `shots/M1-station-{before,after}-es-390x844-{day,night}.png` (start 39.4660, -0.3772, one zoom step out) and `shots/M1-station-route-after-es-390x844-{day,night}.png` (route from 39.4670, -0.3772 that passes the station). Night walk benchmark `SIMSPEED=20`: 43 to 47 fps on the sim walk against 27 to 51 for the previous build measured back to back on a busy machine (no regression).

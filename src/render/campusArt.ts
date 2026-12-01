@@ -13,7 +13,7 @@ import { paintGardenTree } from './structures.ts'
  * are our own picks; no logos, brands or real facades.
  */
 
-export type Pattern = 'slabs' | 'flat' | 'brick' | 'slate' | 'domes' | 'tiers' | 'diamond' | 'tiles' | 'copper' | 'plain' | 'deck'
+export type Pattern = 'slabs' | 'flat' | 'brick' | 'slate' | 'domes' | 'tiers' | 'diamond' | 'tiles' | 'copper' | 'plain' | 'deck' | 'vault'
 
 export type CampusStyle = {
   pattern: Pattern
@@ -50,6 +50,9 @@ export const CAMPUS_STYLE: Record<SightKind, CampusStyle> = {
   arch: STONE,
   statue: STONE,
   fountain: STONE,
+  // A railway station (task M1): a steel-blue barrel vault over a cream hall, a brick-red marquee, a gold clock.
+  station: { pattern: 'vault', roof: '#7fa6b8', roofB: '#bfe3ee', roofDark: '#4b6a7d', wall: '#ecdcb4', wallShade: '#c4ae80', trim: '#fbf7ec', accent: '#b9523a', accent2: '#ffd84a', glass: '#4b6fb5', outline: '#2a2236', paveA: '#e0d9c8', paveB: '#c9bfa8', windows: 'arched' },
+  halt: STONE,
 }
 
 /** Outline thickness of special buildings (L13.1). */
@@ -91,6 +94,8 @@ export const VARIANTS: Record<SightKind, Partial<CampusStyle>[]> = {
   arch: [{}],
   statue: [{}],
   fountain: [{}],
+  station: [{}, { roof: '#6fb59a', roofB: '#c8efe0', roofDark: '#3f7f68' }, { pattern: 'tiles', roof: '#c8553d', roofB: '#b04632', roofDark: '#7a2c1f' }],
+  halt: [{}],
 }
 
 const styles = new Map<string, VariantStyle>()
@@ -224,6 +229,17 @@ function paintRoofPattern(g: Ctx, s: CampusStyle, mask: number): void {
       rect(g, 7, 0, 1, 16, s.roofB)
       rect(g, 0, 8, 16, 1, s.roofDark)
       break
+    case 'vault':
+      // A barrel vault seen from above: panels between ribs every 4 px, and a pale glass band along the crown.
+      for (let x = 0; x < 16; x += 4) {
+        rect(g, x, 0, 1, 16, s.roofDark)
+        rect(g, x + 1, 0, 1, 16, s.roofB)
+      }
+      rect(g, 0, 6, 16, 4, s.roofB)
+      rect(g, 0, 6, 16, 1, s.trim)
+      rect(g, 0, 9, 16, 1, s.roofDark)
+      for (let x = 0; x < 16; x += 4) rect(g, x, 6, 1, 4, s.roofDark)
+      break
     case 'deck':
       for (let y = 0; y < 16; y += 3) {
         rect(g, 0, y + 2, 16, 1, s.roofDark)
@@ -354,6 +370,23 @@ function paintDoor(g: Ctx, kind: SightKind, s: VariantStyle, lit: boolean): void
     rect(g, 4, 7, 8, 8, s.glass)
     rect(g, 7, 7, 2, 8, s.wallShade)
     rect(g, 4, 7, 8, 1, '#ffffff')
+    return
+  }
+  if (kind === 'station') {
+    // A marquee: a brick-red slab with scallops and a gold edge over glass doors. No sign, no lettering.
+    if (lit) {
+      rect(g, 3, 8, 4, 7, CAMPUS_LIT)
+      rect(g, 9, 8, 4, 7, CAMPUS_LIT)
+      return
+    }
+    rect(g, 0, 1, 16, 4, s.accent)
+    rect(g, 0, 1, 16, 1, s.accent2)
+    rect(g, 0, 5, 16, 1, '#7e3524')
+    for (let x = 0; x < 16; x += 4) rect(g, x + 1, 6, 2, 1, s.accent)
+    rect(g, 2, 7, 12, 8, s.trim)
+    rect(g, 3, 8, 10, 7, s.glass)
+    rect(g, 7, 8, 2, 7, s.wallShade)
+    rect(g, 3, 8, 10, 1, '#ffffff')
     return
   }
   if (lit) {
@@ -506,6 +539,33 @@ function paintCanopy(g: Ctx, s: VariantStyle, side: 'N' | 'E' | 'W', lit: boolea
   })
 }
 
+/**
+ * A platform tile of a station (task M1): concrete with joints, a yellow safety line on the side that faces the
+ * track and a ribbed canopy over the other half, held by a post. The night layer is a warm strip under the canopy.
+ */
+function paintPlatform(g: Ctx, s: VariantStyle, f: number, gx: number, lit: boolean): void {
+  const side = f === Feat.platN ? 'N' : f === Feat.platE ? 'E' : f === Feat.platW ? 'W' : 'S'
+  facing(g, side, () => {
+    if (lit) {
+      rect(g, 1, 8, 14, 1, CAMPUS_LIT)
+      return
+    }
+    rect(g, 0, 0, 16, 16, s.paveA)
+    rect(g, 0, 15, 16, 1, s.paveB)
+    rect(g, gx % 2 ? 4 : 10, 8, 1, 4, s.paveB)
+    // The edge by the track: a lip, then the yellow line.
+    rect(g, 0, 13, 16, 3, '#9b9484')
+    rect(g, 0, 12, 16, 1, '#ffd84a')
+    // The canopy: steel-blue panels between ribs, a dark rim, a soft shadow on the concrete, a post.
+    rect(g, 0, 0, 16, 7, s.roof)
+    for (let x = 0; x < 16; x += 4) rect(g, x, 0, 1, 7, s.roofDark)
+    rect(g, 0, 3, 16, 1, s.roofB)
+    rect(g, 0, 7, 16, 1, s.outline)
+    veil(g, 0, 8, 16, 3, '#000000', 0.18)
+    rect(g, gx % 2 ? 2 : 13, 8, 1, 5, s.roofDark)
+  })
+}
+
 function paintLawn(g: Ctx, gx: number, gy: number): void {
   // Mown stripes two tiles wide, a few tufts: reads as kept grass, not as the wild park tile.
   rect(g, 0, 0, 16, 16, (gx >> 1) % 2 === 0 ? P.lawnA : P.lawnB)
@@ -596,14 +656,14 @@ const tiles = new Map<string, HTMLCanvasElement>()
  */
 export function campusTile(kind: SightKind, variant: number, role: RoleId, mask: number, feat: number, gx: number, gy: number, storeys = 1, lit = false): HTMLCanvasElement | undefined {
   const isBuilding = role === Role.roof || role === Role.wall
-  if (lit && role !== Role.wall) {
+  if (lit && role !== Role.wall && role !== Role.platform) {
     const litRoof = feat === Feat.skylight || feat === Feat.rose || feat === Feat.balcony || feat === Feat.canopyN || feat === Feat.canopyE || feat === Feat.canopyW
     if (role !== Role.roof || !litRoof) return undefined
   }
   const s = styleFor(kind, variant)
   const tv = tileVariant(gx, gy)
   // What the tile depends on: grass, paving and trees on parity and variant, façades on variant.
-  const detail = role === Role.wall ? tv % 15 : role === Role.lawn ? ((gx >> 1) % 2) + 2 * (tv % 7) : role === Role.paving ? (gy % 2) + 2 * (tv % 9 === 0 ? 1 : 0) : role === Role.tree ? tv % 4 : role === Role.court ? (tv % 5 === 0 ? 1 : 0) + 2 * ((gx >> 1) % 2) : 0
+  const detail = role === Role.wall ? tv % 15 : role === Role.lawn ? ((gx >> 1) % 2) + 2 * (tv % 7) : role === Role.paving ? (gy % 2) + 2 * (tv % 9 === 0 ? 1 : 0) : role === Role.tree ? tv % 4 : role === Role.platform ? gx % 2 : role === Role.court ? (tv % 5 === 0 ? 1 : 0) + 2 * ((gx >> 1) % 2) : 0
   const key = `${kind}|${((variant % VARIANTS[kind].length) + VARIANTS[kind].length) % VARIANTS[kind].length}|${role}|${isBuilding ? mask : 0}|${feat}|${detail}|${role === Role.wall ? storeys : 0}|${lit ? 1 : 0}`
   const found = tiles.get(key)
   if (found) return found
@@ -645,6 +705,9 @@ export function campusTile(kind: SightKind, variant: number, role: RoleId, mask:
       break
     case Role.steps:
       paintSteps(g, s, feat === Feat.stepsN ? 'N' : feat === Feat.stepsE ? 'E' : feat === Feat.stepsW ? 'W' : 'S')
+      break
+    case Role.platform:
+      paintPlatform(g, s, feat, gx, lit)
       break
     case Role.tree:
       paintLawn(g, gx, gy)

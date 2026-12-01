@@ -23,7 +23,9 @@ describe('sight art', () => {
   it('stands out from the houses (task 91.5): buildings cover about 1.6 to 2 house footprints, monuments rise to three tiles or more', () => {
     for (const k of SIGHT_KINDS) {
       const { w, h } = spriteSize(k)
-      if (isMonumentKind(k)) expect(Math.max(h, w), k).toBeGreaterThanOrEqual(48)
+      // A halt is a platform shelter: as small as a monument, never a building (task M1).
+      if (k === 'halt') expect(Math.max(h, w), k).toBeGreaterThanOrEqual(24)
+      else if (isMonumentKind(k)) expect(Math.max(h, w), k).toBeGreaterThanOrEqual(48)
       else {
         expect((w * h) / HOUSE_FOOTPRINT_PX, k).toBeGreaterThanOrEqual(1.5)
         expect((w * h) / HOUSE_FOOTPRINT_PX, k).toBeLessThanOrEqual(2.6)

@@ -1,4 +1,5 @@
-import { Terrain, type TileGrid } from '../tiles/grid.ts'
+import { PARK_STYLES, Terrain, type TileGrid } from '../tiles/grid.ts'
+import { nearestOnRails, railMask, railsNear, RAIL_BED_TILES, RAIL_SHED_TILES } from '../tiles/railGround.ts'
 import type { House } from '../town/types.ts'
 import type { SightKind, SightMark } from './types.ts'
 
@@ -10,7 +11,7 @@ import type { SightKind, SightMark } from './types.ts'
  * Pure: no DOM, a function of the grid, the houses and the mark.
  */
 
-export const Role = { none: 0, lawn: 1, paving: 2, tree: 3, roof: 4, wall: 5, court: 6, steps: 7 } as const
+export const Role = { none: 0, lawn: 1, paving: 2, tree: 3, roof: 4, wall: 5, court: 6, steps: 7, platform: 8 } as const
 export type RoleId = (typeof Role)[keyof typeof Role]
 
 export const isBuildingRole = (r: number): boolean => r === Role.roof || r === Role.wall
@@ -46,6 +47,11 @@ export const Feat = {
   fenceN: 23,
   fenceE: 24,
   fenceW: 25,
+  /** Station platform: the side that faces the nearest track (the safety line runs there, the canopy on the other half). */
+  platN: 26,
+  platE: 27,
+  platS: 28,
+  platW: 29,
 } as const
 
 /** The entrance features each kind carries (L14.3), for tests and for the painter. */
@@ -58,6 +64,7 @@ export const ICONIC_FEATS: Partial<Record<SightKind, number[]>> = {
   school: [Feat.door, Feat.fence],
   mosque: [Feat.door],
   synagogue: [Feat.door],
+  station: [Feat.door],
 }
 
 export type RoofKind = 'pitched' | 'flat' | 'terrace'
@@ -75,12 +82,14 @@ export const VARIANT_TRAITS: Record<SightKind, { roofKind: RoofKind; chimney?: b
   arch: [{ roofKind: 'pitched' }],
   statue: [{ roofKind: 'pitched' }],
   fountain: [{ roofKind: 'pitched' }],
+  station: [{ roofKind: 'flat' }, { roofKind: 'flat' }, { roofKind: 'flat' }],
+  halt: [{ roofKind: 'pitched' }],
 }
 
 /** Mean size of a house lot of the town layout (4–7 × 4–6 tiles): the unit of "at least three lots". */
 export const LOT_TILES = 28
 /** Smallest drawn footprint per kind (tiles); smaller polygons are grown around their centroid (L14.1). */
-export const MIN_FOOTPRINT_TILES: Partial<Record<SightKind, number>> = { townHall: 3 * LOT_TILES, church: 30, mosque: 36, synagogue: 28, temple: 36, school: 30, hospital: 48 }
+export const MIN_FOOTPRINT_TILES: Partial<Record<SightKind, number>> = { townHall: 3 * LOT_TILES, church: 30, mosque: 36, synagogue: 28, temple: 36, school: 30, hospital: 48, station: 40 }
 /** Two buildings whose boxes are this close (tiles) are neighbours: they get different variants. */
 export const ADJ_GAP = 5
 /** How far (tiles) the entrance search looks for a street from the middle of each side. */
@@ -259,6 +268,18 @@ export function buildCampus(grid: TileGrid, houseAt: (i: number) => House | unde
   const loaded = (gx: number, gy: number) => grid.coveredAt(gx, gy)
   const inBox = (gx: number, gy: number) => gx >= x0 && gy >= y0 && gx < x0 + w && gy < y0 + h
 
+  // Railway ground (L16.3): a station building never covers ballast or the bed of a track, so the rails stay on gravel.
+  const station = mark.kind === 'station'
+  const railLines = station ? railsNear(grid.rails, x0, y0, x0 + w, y0 + h) : []
+  const bed = railLines.length ? railMask(railLines, grid.cols, grid.rows, RAIL_BED_TILES, { x0, y0, w, h }) : undefined
+  const BALLAST = PARK_STYLES.indexOf('ballast')
+  const railGround = (gx: number, gy: number): boolean => {
+    if (!station || !inBox(gx, gy)) return false
+    const i = grid.index(gx, gy)
+    return (grid.terrain[i] === Terrain.park && grid.style[i] === BALLAST) || bed?.[at(gx, gy)] === 1
+  }
+  const ring0 = station ? inside.slice() : undefined
+
   // Only loaded ground that is not a street, path, crossing, water or plaza counts.
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
@@ -266,7 +287,7 @@ export function buildCampus(grid: TileGrid, houseAt: (i: number) => House | unde
       if (!inside[k]) continue
       const gx = x0 + x
       const gy = y0 + y
-      if (!loaded(gx, gy) || isStreet(grid.terrain[grid.index(gx, gy)])) inside[k] = 0
+      if (!loaded(gx, gy) || isStreet(grid.terrain[grid.index(gx, gy)]) || railGround(gx, gy)) inside[k] = 0
     }
   }
 
@@ -305,7 +326,7 @@ export function buildCampus(grid: TileGrid, houseAt: (i: number) => House | unde
         const yb = Math.round(cy + hh)
         return { xa, xb, ya, yb }
       }
-      const canGrow = (gx: number, gy: number) => inBox(gx, gy) && loaded(gx, gy) && !isStreet(grid.terrain[grid.index(gx, gy)]) && !keep.has(grid.index(gx, gy))
+      const canGrow = (gx: number, gy: number) => inBox(gx, gy) && loaded(gx, gy) && !isStreet(grid.terrain[grid.index(gx, gy)]) && !railGround(gx, gy) && !keep.has(grid.index(gx, gy))
       const total = (r: { xa: number; xb: number; ya: number; yb: number }) => {
         let t = 0
         for (let gy = Math.max(y0, r.ya); gy < Math.min(y0 + h, r.yb); gy++) for (let gx = Math.max(x0, r.xa); gx < Math.min(x0 + w, r.xb); gx++) if (inside[at(gx, gy)] || canGrow(gx, gy)) t++
@@ -339,7 +360,7 @@ export function buildCampus(grid: TileGrid, houseAt: (i: number) => House | unde
           if (i < x0 || j < y0 || i >= x0 + w || j >= y0 + h) continue
           const k = at(i, j)
           if (take) {
-            if (!isStreet(grid.terrain[grid.index(i, j)]) && loaded(i, j) && !(grown && keep.has(grid.index(i, j)))) {
+            if (!isStreet(grid.terrain[grid.index(i, j)]) && !railGround(i, j) && loaded(i, j) && !(grown && keep.has(grid.index(i, j)))) {
               inside[k] = 1
             }
           } else if (area.mode === 'grounds' || !ringMask[k]) inside[k] = 0
@@ -424,6 +445,21 @@ export function buildCampus(grid: TileGrid, houseAt: (i: number) => House | unde
   const shade = new Uint8Array(w * h)
   const props: Prop[] = []
   const campus: Campus = { kind: mark.kind, id: mark.id, mode: area.mode, x0, y0, w, h, roles, feat, group, shade, props, buildings }
+
+  // Platforms (L16.3): ring tiles that railway ground took out of the building, 1 to 3 tiles from a track, are platform
+  // tiles with the side that faces the track in their feature byte.
+  if (ring0 && railLines.length) {
+    for (let k = 0; k < ring0.length; k++) {
+      if (!ring0[k] || roles[k] !== Role.none) continue
+      const gx = x0 + (k % w)
+      const gy = y0 + Math.floor(k / w)
+      if (!loaded(gx, gy) || isStreet(grid.terrain[grid.index(gx, gy)])) continue
+      const n = nearestOnRails(railLines, gx + 0.5, gy + 0.5)
+      if (!n || n.d <= RAIL_BED_TILES || n.d > RAIL_SHED_TILES) continue
+      roles[k] = Role.platform
+      feat[k] = Math.abs(n.dx) > Math.abs(n.dy) ? (n.dx > 0 ? Feat.platE : Feat.platW) : n.dy > 0 ? Feat.platS : Feat.platN
+    }
+  }
 
   // Variants (L12.1): greedy colouring of the neighbour graph, the search starting at a hash of id and position.
   const traits = VARIANT_TRAITS[mark.kind]
@@ -518,7 +554,7 @@ export function buildCampus(grid: TileGrid, houseAt: (i: number) => House | unde
     if (!inBox(gx, gy) || !loaded(gx, gy)) return false
     const idx = grid.index(gx, gy)
     const t = grid.terrain[idx]
-    if (isStreet(t) || keep.has(idx)) return false
+    if (isStreet(t) || keep.has(idx) || railGround(gx, gy)) return false
     const k = at(gx, gy)
     const r = roles[k]!
     if (r === Role.roof || r === Role.wall || r === Role.court) return false
