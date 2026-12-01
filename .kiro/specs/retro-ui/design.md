@@ -270,3 +270,26 @@ Field bug (iPhone): the planner map area is a flex child with `min-height: 160px
 Design: `ui/mapStack.ts` exports `planStack({ width, height, ids, bottomReserve })`. Available height = `height - 13 (top) - 8 - 16 (credit strip) - bottomReserve`; capacity per column = `floor((avail + 10) / 58)`. Order of decisions: one column, two columns, then collapse (primary buttons by priority, the rest in a "More" flyout that is a horizontal row so it never needs height). `MapView` measures its `.map` element with `ResizeObserver` and renders `planStack`'s answer; the grid uses `--stack-rows`. In a quest, the map is the whole screen under the HUD, so `QuestScreen` measures the bottom HUD and passes `bottomReserve`. Buttons stay 48 px (`--hit`), never scaled.
 
 Tests: `ui/mapStack.test.ts` (pure function over the 320×568 to 430×932 sizes, both orientations) and CSS checks in the same file; `MapView.test.tsx` (More button).
+
+## Character customization (task L2, requirement 20)
+
+### Data
+
+`Look` keeps `body, skin, hair, cap, shirt, pants` (palette indices, unchanged meaning; `cap` is now the hat colour) and gains `hairStyle`, `costume`, `headwear`, `glasses`, `scarf`, `backpack` (booleans) and `accent` (a palette index for scarf, straps and backpack). `normalizeLook` repairs each field alone. Missing `hairStyle` follows the body (boy `short`, girl `long`), missing `headwear` is `cap`, the rest default to off, so every look saved before L2 draws the same walker. The body buttons also reset the hairstyle to that body's default (the body has no other visual effect).
+
+### Effective look
+
+`effectiveParts(look)` (pure, `src/render/walkerParts.ts`) turns the choices into what is drawn: witch forces the witch hat; skeleton hides hair and glasses; pumpkin hides hair, hat and glasses; vampire adds the cape. Costume colours replace shirt, trousers (and, for the skeleton, skin: bone white). The saved choices are never rewritten, so removing the costume restores them.
+
+### Sprites
+
+`composeWalker` paints 16×16 character layers in this order. Down and sides: cape, backpack, body (head, torso, legs for the frame), costume, scarf and straps, face (glasses, skull, fangs), hair crown, hat, hair locks, pumpkin head. Up: the cape and backpack come after body and costume. Hair is split into a crown (under the hat) and locks (the part that hangs below it, drawn after the hat), which is how the old girl walker keeps her fringe and side hair under the cap. The right facing is the mirrored left one. Colour keys are shared by all layers (`k` outline, `s` skin, `h`/`J` hair, `t`/`T` hat, `a`/`A`/`z` accent, fixed costume keys), so a sprite is still `{ rows, colors }` and `spriteIsValid` applies. `buildWalker(body, colors, parts)` keeps its old signature (default parts follow the body).
+
+`walkerFor(look)` caches by `lookKey(normalizeLook(look))` (fixed field order); the map renderer sets the sprites when the look changes, never per frame. The cache is bounded by the looks actually shown.
+
+### UI
+
+`HeroEditor`: preview, then groups Hair (style buttons + hair colour), Costume (none + four), Accessories (three toggle buttons + accent colour), Hat (five buttons + hat colour), Body (boy/girl, skin, shirt, trousers). Buttons reuse `.pix-btn` in a wrapping row (`.look-opts`); a one-line note appears when a costume overrides a group. Copy lives in `look.*` keys.
+
+Tests: `walkerParts.test.ts` (golden old walker, property over all combinations, layer rules), `look.test.ts` and `look.review.test.ts` (compat, garbage, key stability), `feedback.test.tsx` (editor selects and saves each option), i18n parity tests.
+

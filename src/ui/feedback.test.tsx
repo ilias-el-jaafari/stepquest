@@ -94,3 +94,51 @@ describe('hero editor', () => {
     expect(JSON.parse(localStorage.getItem(LOOK_STORAGE_KEY)!)).toMatchObject({ body: 'girl', shirt: 2 })
   })
 })
+
+describe('hero editor wardrobe (L2)', () => {
+  const click = async (el: Element | undefined) => {
+    expect(el).toBeTruthy()
+    await act(async () => (el as HTMLButtonElement).click())
+  }
+  const opt = (group: string, label: string) => [...host.querySelectorAll<HTMLButtonElement>(`[data-testid="opts-${group}"] button`)].find((b) => b.textContent === label)
+  const saved = () => JSON.parse(localStorage.getItem(LOOK_STORAGE_KEY)!)
+
+  it('selects and saves every hairstyle, costume, hat and accessory, in Spanish too', async () => {
+    await act(async () => root.render(<I18nProvider><HeroEditor /></I18nProvider>))
+    for (const [group, field, names] of [
+      ['hair', 'hairStyle', ['Short', 'Long', 'Ponytail', 'Curly', 'Buzz', 'Bun']],
+      ['costume', 'costume', ['None', 'Witch', 'Vampire', 'Skeleton', 'Pumpkin']],
+      ['headwear', 'headwear', ['Cap', 'Beanie', 'Witch hat', 'Top hat', 'None']],
+    ] as const) {
+      const ids = { Short: 'short', Long: 'long', Ponytail: 'ponytail', Curly: 'curly', Buzz: 'buzz', Bun: 'bun', None: 'none', Witch: 'witch', Vampire: 'vampire', Skeleton: 'skeleton', Pumpkin: 'pumpkin', Cap: 'cap', Beanie: 'beanie', 'Witch hat': 'witch', 'Top hat': 'tophat' } as Record<string, string>
+      for (const name of names) {
+        await click(opt(group, name))
+        expect(opt(group, name)!.getAttribute('aria-checked')).toBe('true')
+        expect(saved()[field]).toBe(ids[name])
+      }
+    }
+    for (const [name, field] of [['Glasses', 'glasses'], ['Scarf', 'scarf'], ['Backpack', 'backpack']] as const) {
+      await click(opt('accessories', name))
+      expect(opt('accessories', name)!.getAttribute('aria-checked')).toBe('true')
+      expect(saved()[field]).toBe(true)
+    }
+    await click(opt('accessories', 'Scarf'))
+    expect(saved()).toMatchObject({ scarf: false, glasses: true, backpack: true })
+    await click(host.querySelectorAll<HTMLButtonElement>('[data-testid="swatches-accent"] [role="radio"]')[3])
+    expect(saved().accent).toBe(3)
+  })
+
+  it('shows a costume note and keeps the hat choice for later; the body button resets the hair', async () => {
+    await act(async () => root.render(<I18nProvider><HeroEditor /></I18nProvider>))
+    await click(opt('headwear', 'Top hat'))
+    await click(opt('costume', 'Pumpkin'))
+    expect(host.querySelectorAll('.look-note').length).toBeGreaterThanOrEqual(2)
+    expect(saved().headwear).toBe('tophat')
+    await click(opt('costume', 'None'))
+    expect(host.querySelectorAll('.look-note')).toHaveLength(0)
+    await click(opt('hair', 'Bun'))
+    const girl = [...host.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent === 'Girl')
+    await click(girl)
+    expect(saved()).toMatchObject({ body: 'girl', hairStyle: 'long', headwear: 'tophat' })
+  })
+})

@@ -1,3 +1,5 @@
+import { composeWalker, FIXED_COLORS, partsForBody, type WalkerParts } from './walkerParts.ts'
+
 /**
  * Hand-drawn 16×16 sprites as character grids (our own designs). Each
  * character maps to a colour; '.' is transparent.
@@ -40,100 +42,27 @@ export const PLAYER_DOWN: Sprite = {
 export type Facing = 'down' | 'up' | 'left' | 'right'
 export type Body = 'boy' | 'girl'
 
-const WALKER_COLORS = { ...PLAYER_DOWN.colors, h: '#5a3a2a' }
-
-const DOWN_TOP = PLAYER_DOWN.rows.slice(0, 13)
-const UP_TOP = [
-  '................',
-  '.....kkkkkk.....',
-  '....kttttttk....',
-  '...kttTTTTttk...',
-  '...kttttttttk...',
-  '..kHkttttttkHk..',
-  '..kHkhhhhhhkHk..',
-  '..kHkhhhhhhkHk..',
-  '...kkhhhhhhkk...',
-  '....kkhhhhkk....',
-  '...kpPPPPPPpk...',
-  '..kspPPPPPPpsk..',
-  '..kskpPPPPpksk..',
-]
-const LEFT_TOP = [
-  '................',
-  '.....kkkkkk.....',
-  '....kttttttk....',
-  '...kTTTttttk....',
-  '...kttttttttk...',
-  '...kkkkkkkHHk...',
-  '..ksssssshkHk...',
-  '..ksEssshhkHk...',
-  '..ksssssshkk....',
-  '...kksssskk.....',
-  '....kppppppk....',
-  '....kpPPpppk....',
-  '....ksspppk.....',
-]
-// The girl: a fringe under the beanie and hair to the shoulders (a ponytail from the side).
-const GIRL_DOWN_TOP = [
-  ...DOWN_TOP.slice(0, 5),
-  '..kHkhhhhhhkHk..',
-  '..kHhsssssshHk..',
-  '..kHhsEssEshHk..',
-  '..khhsssssshhk..',
-  '..khhksssskhhk..',
-  '..khpppppppphk..',
-  '..kspppPPpppsk..',
-  '..kskppppppksk..',
-]
-const GIRL_UP_TOP = [
-  ...UP_TOP.slice(0, 8),
-  '..khhhhhhhhhhk..',
-  '..khhhhhhhhhhk..',
-  '...khhhhhhhhk...',
-  '..kspPPPPPPpsk..',
-  '..kskpPPPPpksk..',
-]
-const GIRL_LEFT_TOP = [
-  ...LEFT_TOP.slice(0, 5),
-  '...kkhhhhkHHk...',
-  '..ksssssshkHkk..',
-  '..ksEssshhkhhk..',
-  '..ksssssshhhhk..',
-  '...kksssskkhk...',
-  '....kppppppkk...',
-  '....kpPPpppk....',
-  '....ksspppk.....',
-]
-// Legs for the front and back views: standing, left foot forward, right foot forward.
-const FRONT_LEGS = [
-  ['...kkbbbbbbkk...', '....kbbkkbbk....', '....kkk..kkk....'],
-  ['...kkbbbbbbkk...', '....kbbk.kkk....', '....kkk.........'],
-  ['...kkbbbbbbkk...', '....kkk.kbbk....', '.........kkk....'],
-]
-// Side view: standing, then legs apart (one stride each way).
-const SIDE_LEGS = [
-  ['....kbbbbbbk....', '.....kbbbbk.....', '.....kkkkkk.....'],
-  ['....kbbbbbbk....', '...kbbk..kbbk...', '...kkk....kkk...'],
-  ['....kbbbbbbk....', '....kbbkkbbk....', '....kkk..kkk....'],
-]
+const WALKER_COLORS = { ...PLAYER_DOWN.colors, h: '#5a3a2a', ...FIXED_COLORS }
 
 function mirror(rows: readonly string[]): string[] {
   return rows.map((r) => [...r].reverse().join(''))
 }
 
-/** Colour keys a walker can be dressed in: t/T cap, h hair, s skin, p/P shirt, b trousers. */
+/** Colour keys a walker can be dressed in: t/T hat, h/J hair, s skin, p/P shirt, b trousers, a/A/z accent; the rest are fixed. */
 export type WalkerColors = Record<string, string>
 
-/** The walker in four directions, three frames each (stand, step, other step). Original design. */
-export function buildWalker(body: Body = 'boy', colors: WalkerColors = WALKER_COLORS): Record<Facing, Sprite[]> {
-  const girl = body === 'girl'
-  const frames = (top: readonly string[], legs: readonly (readonly string[])[]) => legs.map((l) => ({ rows: [...top, ...l], colors }))
-  const side = girl ? GIRL_LEFT_TOP : LEFT_TOP
+/**
+ * The walker in four directions, three frames each (stand, step, other step). Original design;
+ * the parts (hair, hat, costume, accessories) are layered in `walkerParts.ts`. Right is the mirrored left.
+ */
+export function buildWalker(body: Body = 'boy', colors: WalkerColors = WALKER_COLORS, parts: WalkerParts = partsForBody(body)): Record<Facing, Sprite[]> {
+  const rows = composeWalker(parts)
+  const sprites = (frames: string[][]) => frames.map((r) => ({ rows: r, colors }))
   return {
-    down: frames(girl ? GIRL_DOWN_TOP : DOWN_TOP, FRONT_LEGS),
-    up: frames(girl ? GIRL_UP_TOP : UP_TOP, FRONT_LEGS),
-    left: frames(side, SIDE_LEGS),
-    right: frames(mirror(side), SIDE_LEGS.map(mirror)),
+    down: sprites(rows.down),
+    up: sprites(rows.up),
+    left: sprites(rows.left),
+    right: sprites(rows.left.map(mirror)),
   }
 }
 

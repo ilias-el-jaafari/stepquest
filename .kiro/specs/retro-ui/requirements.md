@@ -142,3 +142,21 @@ Related: [quest](../quest/requirements.md) (HUD content, resume after reload), [
 3. THE SYSTEM SHALL name OpenStreetMap, OpenFreeMap and OpenMapTiles only in the map attribution "OpenFreeMap © OpenMapTiles © OpenStreetMap contributors" and its Spanish twin, and SHALL keep that attribution on screen.
 4. THE SYSTEM SHALL write Spanish as natural Spain Spanish, consistently in the "tú" form, with the same keys, placeholders and plural forms as English, and SHALL NOT lengthen any button or tab label.
 5. WHEN a user-facing string matches a banned dev-speak phrase, THE BUILD SHALL fail (`src/i18n/voice.test.ts`); the voice rules live in `.kiro/steering/copy-voice.md`.
+
+### Requirement 20 (task L2): Character customization
+
+**User Story:** As a walker, I want to give my walker a hairstyle, a Halloween costume, accessories and a hat, so that the kid on the map is mine and the quest feels like a Halloween game.
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL offer six hairstyles (short, long, ponytail, curly, buzz, bun) in the existing hair colours; four Halloween costumes (witch, vampire with cape, skeleton suit, pumpkin head) or none; three accessories that combine freely (glasses, scarf, backpack); and five hats (cap, beanie, witch hat, top hat, none).
+2. WHEN a costume is chosen, THE SYSTEM SHALL draw the costume's own clothes instead of the chosen shirt and trousers; the witch costume SHALL wear the witch hat whatever hat is chosen; the skeleton costume SHALL show a skull in place of hair and glasses; the pumpkin costume SHALL hide hair, hat and glasses; the vampire SHALL keep hair and hat and add a cape. Scarf and backpack SHALL show with every costume.
+3. WHEN the costume is removed, THE SYSTEM SHALL show the hair, hat, glasses, shirt and trousers the player had chosen before (a costume never changes the saved choices).
+4. THE SYSTEM SHALL draw every combination in all four facings and all three walk frames as 16×16 sprites with the layers in this order: back accessories (cape, backpack) per facing, body, costume, scarf and straps, face and glasses, hair, hat, hair that falls below the hat; a cape or backpack seen from behind is drawn over the body.
+5. WHEN the saved look comes from before this task (no hairstyle, costume, hat style or accessories), THE SYSTEM SHALL load it unchanged: the cap becomes the hat style "cap", a boy keeps short hair, a girl keeps long hair, and the sprites SHALL be pixel-identical to the previous walker.
+6. WHEN any stored field is missing or invalid (unknown name, wrong type, out-of-range colour), THE SYSTEM SHALL use the default for that field only, keep the good fields and SHALL NOT throw.
+7. THE SYSTEM SHALL build the sprites of a look once and reuse them, keyed by the normalized look; THE SYSTEM SHALL NOT build sprites per frame.
+8. THE HERO TAB SHALL group the options as Hair, Costume, Accessories and Hat, with chunky retro buttons (one choice per group, accessories as on/off buttons), the colour swatches next to the group they colour, and a live preview of the walker; every option is a labelled button reachable by keyboard, the choice is saved on the device at once, and the map walker, header avatar and preview all wear it.
+9. THE SYSTEM SHALL keep every option name in English and Spanish with the same keys, and every label inside its button on a 390 px wide screen.
+10. THE SYSTEM SHALL draw all art in code from original designs (no copied assets, nothing from other games).
+

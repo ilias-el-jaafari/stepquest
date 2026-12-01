@@ -119,3 +119,17 @@ Part of the StepQuest specs; see [../README.md](../README.md). Task numbers are 
   - _Requirements: 19.5_
 - [x] 74.3 Spec sync: requirement 19, design note, onboarding copy in requirement 9 wording
   - _Requirements: 19.1_
+
+## Character customization (task L2, requirement 20)
+
+- [x] L2.1 Spec: requirement 20, design "Character customization", `visual-style.md` walker section
+  - _Requirements: 20.1 to 20.10_
+- [x] L2.2 Tests first: golden old walker, property over every combination, normalizeLook compatibility and garbage, cache key, editor, i18n
+  - _Requirements: 20.3 to 20.9_
+- [x] L2.3 `walkerParts.ts` layers and `buildWalker` parts; `look.ts` fields and `lookColors`
+  - _Requirements: 20.1 to 20.7_
+- [x] L2.4 `HeroEditor` groups, CSS, EN/ES copy
+  - _Requirements: 20.8, 20.9_
+- [x] L2.5 Browser check (ES 390×844 @2x): editor, costume walker at night, contact sheet; perf run
+  - _Requirements: 20.4, 20.7_
+
