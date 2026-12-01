@@ -64,7 +64,7 @@ Scope: `src/i18n/**`, every place where text or numbers reach the user (`src/**/
 | F3 | Seven keys were dead: `app.name`, `lang.en`, `lang.es`, `settings.title`, `onboarding.title`, `quest.distanceDir`, `quest.pickup`. | Removed (65.10); a test fails on a new dead key. |
 | F4 | The longest Spanish word on a button is "introducción" (12 characters) and the longest Spanish tab is "Mochila" or "Ajustes" (7). Nothing overflows at 390 px. Buttons wrap between words, so only a single long word or a tab label can overflow. | No change; guarded by `fit.test.ts`. |
 | F5 | The manifest (`name`, `description`, `lang`) is one static file with an English description. A web manifest cannot follow a language chosen inside the app. | Not changed; recorded under open points. |
-| F6 | Coordinates (`place.startAt`, `data.live`, `data.badCoords`) use a decimal point in Spanish. The coordinates field parses a point, and a comma next to the comma between latitude and longitude would be ambiguous. | Kept on purpose (8.5). |
+| F6 | Coordinates (`place.startAt`, `data.live`, `data.badCoords`) use a decimal point in Spanish. A comma next to the comma between latitude and longitude would be ambiguous. | Kept on purpose (8.5). |
 | F7 | The Spanish copy mixes "checkpoint" (Bag, HUD, `result.ready`) and "gema" (dialogue, voice, onboarding). The English copy mixes "checkpoint" and "gem" the same way. | Not changed: it is Ilias's wording and the split is the same in both languages. |
 | F8 | `voice.*` phrases in both languages use plural forms for metres and steps; Spanish `voice.distance` uses "Falta/Faltan" with the form. Number words come from `voice/numbers.ts`. `EN_LEXICON` coverage of every English voice phrase is already tested (`voice.test.ts`). | No change. |
 | F9 | Spanish "al {dir}" and "hacia el {dir}" agree with all eight compass words (all masculine, including "noreste"). | No change. |
@@ -211,7 +211,7 @@ ui/                     AppHeader, PlannerPanel, BagContent, HeroContent, Settin
 - **P-A1** A route never outlives a change of its inputs (start, finish, settings, avoid list).
 - **P-A2** A request is running only after `planStart`, and a running request keeps its token.
 - **P-A3** An answer with another token changes nothing (same object returned).
-- **P-A4** The state stays valid after any action sequence: a real tab, an avoid list within bounds, `placing` is `start` or `end`.
+- **P-A4** The state stays valid after any action sequence: a real tab, an avoid list within bounds, the start moves only with a fix, the demo or a reset (routing requirement 17).
 
 ### Tests
 

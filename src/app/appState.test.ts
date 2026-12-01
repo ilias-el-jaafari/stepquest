@@ -21,8 +21,7 @@ const action: fc.Arbitrary<AppAction> = fc.oneof(
   fc.boolean().map((open) => ({ type: 'intro', open }) as AppAction),
   fc.integer({ min: 100, max: 60_000 }).map((targetSteps) => ({ type: 'settings', patch: { targetSteps } }) as AppAction),
   fc.constantFrom('loop', 'oneway').map((mode) => ({ type: 'mode', mode }) as AppAction),
-  fc.constantFrom('start', 'end').map((which) => ({ type: 'place', which }) as AppAction),
-  latLon.map((q) => ({ type: 'point', p: q }) as AppAction),
+  latLon.map((q) => ({ type: 'finish', p: q }) as AppAction),
   fc.option(fc.constantFrom('Calle A', 'Calle B'), { nil: undefined }).map((name) => ({ type: 'pickStreet', name }) as AppAction),
   fc.boolean().map((on) => ({ type: 'pickMode', on }) as AppAction),
   fc.constant({ type: 'pickCancel' } as AppAction),
@@ -32,7 +31,6 @@ const action: fc.Arbitrary<AppAction> = fc.oneof(
   fc.integer({ min: 0, max: 12 }).map((token) => ({ type: 'planCancelled', token }) as AppAction),
   fc.constant({ type: 'togglePlanner' } as AppAction),
   latLon.map((q) => ({ type: 'located', p: q }) as AppAction),
-  latLon.map((q) => ({ type: 'areaLoaded', box, at: q }) as AppAction),
   fc.constant({ type: 'demo' } as AppAction),
   fc.constant({ type: 'resetPoints' } as AppAction),
   fc.array(fc.constantFrom('Calle A', 'Calle B', 'Calle C'), { maxLength: 3 }).map((list) => ({ type: 'avoid', list }) as AppAction),
@@ -57,7 +55,7 @@ describe('app state reducer', () => {
 
   it('applies an answer for the current request and drops one for an older request', () => {
     const s1 = appReducer(initialAppState(), { type: 'planStart', token: 1, seed: 0 })
-    const changed = appReducer(s1, { type: 'point', p })
+    const changed = appReducer(s1, { type: 'finish', p })
     expect(changed.plan.status).toBe('idle')
     const late = appReducer(changed, { type: 'planDone', token: 1, plan: fakePlan })
     expect(late).toBe(changed)
@@ -136,7 +134,6 @@ describe('app state reducer', () => {
           const s: AppState = run(actions)
           expect(TABS).toContain(s.tab)
           expect(s.avoid.length).toBeLessThanOrEqual(50)
-          expect(['start', 'end']).toContain(s.placing)
         }),
         opts,
       )
@@ -164,10 +161,18 @@ describe('planning that always answers (routing requirement 12)', () => {
     expect(appReducer(running(), { type: 'planFailed', token: 1 }).plan.error).toBe('failed')
   })
 
-  it('A → B makes the next tap the finish; a loop makes it the start', () => {
-    const s = appReducer(initialAppState(), { type: 'mode', mode: 'oneway' })
-    expect(s.placing).toBe('end')
-    expect(appReducer(s, { type: 'mode', mode: 'loop' }).placing).toBe('start')
+  it('the start is never placed (routing requirement 17): only a fix, the demo or a reset moves it', () => {
+    fc.assert(
+      fc.property(fc.array(action, { maxLength: 25 }), (actions) => {
+        let s = initialAppState()
+        for (const a of actions) {
+          const next = appReducer(s, a)
+          if (!['located', 'demo', 'resetPoints'].includes(a.type)) expect(next.start).toEqual(s.start)
+          s = next
+        }
+      }),
+      { numRuns: 100 },
+    )
   })
 
   it('a located start forgets the demo finish and any finish no walk of the goal could reach', () => {
@@ -195,27 +200,26 @@ describe('A → B finish snapped to a street (requirement 25.7)', () => {
   const oneway = () => appReducer(initialAppState(), { type: 'mode', mode: 'oneway' })
 
   it('keeps the street the finish was snapped to, tied to that point', () => {
-    const s = appReducer(oneway(), { type: 'point', p, street: { name: 'Calle Mayor' } })
+    const s = appReducer(oneway(), { type: 'finish', p, street: { name: 'Calle Mayor' } })
     expect(s.end).toEqual(p)
     expect(s.finishNote).toEqual({ name: 'Calle Mayor', at: p })
   })
 
   it('a street without a name is noted without one; a tap with no street clears the note', () => {
-    const s1 = appReducer(oneway(), { type: 'point', p, street: {} })
+    const s1 = appReducer(oneway(), { type: 'finish', p, street: {} })
     expect(s1.finishNote).toEqual({ at: p })
-    const s2 = appReducer(s1, { type: 'point', p: { lat: 39.5, lon: -0.4 } })
+    const s2 = appReducer(s1, { type: 'finish', p: { lat: 39.5, lon: -0.4 } })
     expect(s2.finishNote).toBeUndefined()
   })
 
   it('a tap with no walkable street in reach keeps the point and notes that at once (requirement 26.8)', () => {
-    const s = appReducer(oneway(), { type: 'point', p, street: { none: true } })
+    const s = appReducer(oneway(), { type: 'finish', p, street: { none: true } })
     expect(s.end).toEqual(p)
     expect(s.finishNote).toEqual({ none: true, at: p })
   })
 
-  it('setting the start (a loop, or the start in A → B) leaves no street note', () => {
-    const s = appReducer(oneway(), { type: 'point', p, street: { name: 'X' } })
-    const loop = appReducer(appReducer(s, { type: 'mode', mode: 'loop' }), { type: 'point', p, street: { name: 'Y' } })
-    expect(loop.finishNote).toBeUndefined()
+  it('a finish never moves the start', () => {
+    const before = oneway()
+    expect(appReducer(before, { type: 'finish', p, street: { name: 'X' } }).start).toEqual(before.start)
   })
 })

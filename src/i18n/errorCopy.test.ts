@@ -11,9 +11,11 @@ import { interpolate, type Locale } from './locale.ts'
 export const ERROR_KEYS = [
   // Planning
   'error.tooShort', 'error.tooShortLoop', 'error.outOfRange', 'error.tooLong', 'result.closestNear', 'error.outsideArea', 'error.unreachable',
-  'error.samePoint', 'error.planFailed', 'error.planStreets', 'error.planTimeout', 'map.finishNone', 'area.outside',
+  'error.samePoint', 'error.planFailed', 'error.planStreets', 'error.planTimeout', 'map.finishNone',
+  // Destination search (routing requirement 17)
+  'dest.empty', 'dest.far', 'dest.error', 'dest.offline',
   // Streets to avoid, fields and coordinates
-  'safety.noStreet', 'safety.noMatch', 'safety.infeasible', 'safety.avoidIgnored', 'target.invalid', 'stride.invalid', 'data.badCoords',
+  'safety.noStreet', 'safety.noMatch', 'safety.infeasible', 'safety.avoidIgnored', 'target.invalid', 'stride.invalid',
   // Map data
   'data.err.busy', 'data.err.rateLimited', 'data.err.tooLarge', 'data.err.network', 'data.err.badResponse', 'data.err.badArea', 'map.error',
   // Location (planner)

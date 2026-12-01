@@ -40,13 +40,3 @@ export function saveSettings(settings: Settings): void {
     // Private mode can block storage; settings simply won't persist.
   }
 }
-
-/** Parse "39.4935, -0.3920" (comma, space or semicolon separated). */
-export function parseCoords(text: string): { lat: number; lon: number } | undefined {
-  const parts = text.trim().split(/[\s,;]+/).filter(Boolean)
-  if (parts.length !== 2) return undefined
-  const lat = Number(parts[0])
-  const lon = Number(parts[1])
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180) return undefined
-  return { lat, lon }
-}

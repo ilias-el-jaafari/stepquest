@@ -26,7 +26,7 @@ StepQuest gets a small original pixel ghost, **Wisp**. It hosts the first-run in
 
 ### Requirement G2: First-run intro (three taps)
 
-1. WHEN the app opens for the first time on a device, THE SYSTEM SHALL show a three-screen intro hosted by Wisp: (1) pick a start, (2) set a goal or a finish, (3) press plan.
+1. WHEN the app opens for the first time on a device, THE SYSTEM SHALL show a three-screen intro hosted by Wisp: (1) start where you are, (2) set a goal or search a finish, (3) press plan.
 2. THE SYSTEM SHALL let the player skip it at any moment, SHALL remember in `localStorage` (`ONBOARDING_STORAGE_KEY`) that it was seen or skipped, and SHALL NOT show it again by itself.
 3. THE SYSTEM SHALL offer it again from Settings ("Show intro").
 4. THE SYSTEM SHALL keep the modal behaviour of the existing intro (focus in, Tab trap, Escape, focus back, arrow keys, the app behind is inert). Wisp pops in with a "Boo!" on the first screen; with reduced motion nothing moves.

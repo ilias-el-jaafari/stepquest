@@ -1,6 +1,5 @@
 import { formatKmShort } from '../i18n/format.ts'
 import { useI18n } from '../i18n/index.ts'
-import type { OverpassErrorCode } from '../osm/overpass.ts'
 
 type Props = {
   picking: boolean
@@ -8,15 +7,12 @@ type Props = {
   noStreet: boolean
   /** Map pieces in, of all, while the streets of an area load. */
   loading: { done: number; total: number } | undefined
-  outsideView: boolean
   /** The street the A → B finish snapped to (requirement 25.7): its name, or none for a street without one. */
   finish?: { name?: string; none?: boolean }
   /** Straight-line metres from the start to the finish (requirement 26.9). */
   finishM?: number
   askHere: boolean
-  errorCode: OverpassErrorCode | undefined
   onCancelPick: () => void
-  onLoadView: () => void
   onLocate: () => void
   onDismissAsk: () => void
 }
@@ -25,7 +21,7 @@ type Props = {
 export function MapBanners(p: Props) {
   const { t, locale } = useI18n()
   const pickBanner = p.picking || p.noStreet
-  const areaBanner = !p.picking && !p.noStreet && (p.loading !== undefined || p.outsideView || p.askHere)
+  const areaBanner = !p.picking && !p.noStreet && (p.loading !== undefined || p.askHere)
   const km = p.finishM === undefined ? undefined : formatKmShort(p.finishM, locale)
   const street = p.finish?.name ? t('map.finish', { name: p.finish.name }) : t('map.finishStreet')
   const finishText = p.finish?.none ? t('map.finishNone') : km ? t('map.finishAt', { text: street, km }) : street
@@ -48,14 +44,6 @@ export function MapBanners(p: Props) {
         <div className="map-banner area-toast" role="status" data-testid="area-toast">
           {p.loading !== undefined ? (
             <span>{p.loading.total > 0 ? t('area.loading', { done: p.loading.done, total: p.loading.total }) : t('plan.streetsStart')}</span>
-          ) : p.outsideView ? (
-            <>
-              <span>{t('area.outside')}</span>
-              {p.errorCode && <span className="area-error">{t(`data.err.${p.errorCode}`)}</span>}
-              <button type="button" className="pix-btn small-text" onClick={p.onLoadView} data-testid="load-area">
-                {t('area.load')}
-              </button>
-            </>
           ) : (
             <>
               <span>{t('area.askHere')}</span>

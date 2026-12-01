@@ -281,7 +281,7 @@ describe('planning outside the bundled map (field test, iPhone)', () => {
   it('without a finish A → B says why the button waits', async () => {
     await startAtMyLocation()
     await click(button('A → B'))
-    expect(host.querySelector('[data-testid="plan-hint"]')?.textContent).toContain('Tap the map to set your finish')
+    expect(host.querySelector('[data-testid="plan-hint"]')?.textContent).toContain('Search a place or tap the map to set your finish')
   })
 })
 

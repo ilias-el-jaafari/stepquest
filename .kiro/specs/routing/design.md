@@ -245,3 +245,18 @@ Always plan: `planLoop` and `planOneWay` stay strict (their reasons are unchange
 
 Why "Plan quest" looked dead (requirement 16): the same seed gives the same plan, and the old `noMatch` result had no start button. It is fixed by the always-plan rule; the other error states with a suggestion repeat their note with a flash on every answer so a press is always visible.
 
+## Start is the location, destination by search (task L1)
+
+Decision: the start is never chosen. `AppState.start` is set only by a location fix (`located`), the demo (`demo`, `resetPoints`) or the first area load. The `placing` state, the `place` action, the Start/Finish chips, the Loop-mode map tap, the typed coordinates, "Load this area" and the auto-load of the view centre are removed; a map tap sets the finish in A → B and does nothing else (a pan or pinch is not a tap).
+
+Search design (pure core, thin UI):
+
+- Measured against the live service (1 Dec 2026): `lang=es` returns HTTP 400 ("Language is not supported. Supported are: default, de, en, fr"), so Spanish omits `lang`; without `bbox` the five best matches of "Mercado Central" were in Almansa and Elda, so the request carries the `bbox` of the planning range and the distance filter then only trims the square's corners.
+- `src/geocode/photon.ts`: URL builder, response parser, label formatting (name, then street and house number, then city; duplicates dropped), distance filter. No DOM, no global state.
+- `src/geocode/search.ts`: `DestinationSearch`, a small state machine with injected `fetch`, timers, clock and bias. `setQuery` trims, answers `short` below 3 characters, debounces 300 ms, serves a repeat from a 20-entry memory cache, aborts the request in flight when a newer query starts, and ignores any answer whose query is no longer the latest (checked by sequence number, not only by abort, because a response can already be on its way). States: `idle`, `short`, `loading`, `results`, `empty`, `far`, `offline`, `error`.
+- `src/ui/DestinationSearch.tsx`: presentational combobox (props in, callbacks out) with a hook that subscribes to the machine; `App.tsx` passes `onChoose`, which dispatches `point` for the finish (with the label as the finish note) and calls `planner.plan`.
+- Alternatives: Nominatim (rejected, its policy forbids autocomplete), a result list from the loaded map only (rejected, no streets beyond the cells, no landmarks by name), reverse-only (does not answer "where"). Photon is free, keyless and allows search as you type.
+- A chosen place is not on a street, so the planner snaps it to the nearest walkable node as for any far finish; no walkable street within reach gives the existing `error.unreachable`.
+- No CSP exists in `index.html`; nothing to widen. `sw.template.js` returns early for cross-origin requests, so Photon is never cached by the service worker; a test pins that.
+- Tests use a mocked `fetch` and fake timers.
+

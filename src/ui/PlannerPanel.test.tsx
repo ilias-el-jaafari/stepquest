@@ -6,6 +6,7 @@ import { es } from '../i18n/es.ts'
 import { I18nProvider } from '../i18n/index.ts'
 import { placeCheckpoints } from '../routing/checkpoints.ts'
 import type { InfeasibleReason, PlanResult, Route } from '../routing/planner.ts'
+import { DestinationSearch } from '../geocode/search.ts'
 import { PlannerPanel, type NumberFields } from './PlannerPanel.tsx'
 
 /**
@@ -79,7 +80,6 @@ const fields = {
 type Spies = ReturnType<typeof spies>
 const spies = () => ({
   onMode: vi.fn(),
-  onPlace: vi.fn(),
   onToggle: vi.fn(),
   onPlan: vi.fn(),
   onStart: vi.fn(),
@@ -91,7 +91,9 @@ const spies = () => ({
 async function mount(over: Record<string, unknown>, s: Spies, token = 1) {
   const props = {
     settings: { mode: 'loop' as const, targetSteps: 1000, strideM: 0.75 },
-    placing: 'start' as const,
+    finish: undefined,
+    search: new DestinationSearch({ fetch: vi.fn() as never, bias: () => ({ lat: 39.47, lon: -0.38 }), lang: () => 'en', online: () => true, maxRangeM: 10_000 }),
+    onChoose: vi.fn(),
     hasEnd: true,
     result: undefined as PlanResult | undefined,
     planning: false,
@@ -104,7 +106,6 @@ async function mount(over: Record<string, unknown>, s: Spies, token = 1) {
     mapReady: true,
     fields: { ...fields, setSteps: s.setSteps } as NumberFields,
     onMode: s.onMode,
-    onPlace: s.onPlace,
     onToggle: s.onToggle,
     onPlan: s.onPlan,
     onStart: s.onStart,

@@ -1,6 +1,6 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: ["src/osm/**", "src/vector/**", "src/world/streamer.ts", "scripts/build-fixture.ts", "scripts/route-probe.ts"]
+fileMatchPattern: ["src/osm/**", "src/vector/**", "src/geocode/**", "src/world/streamer.ts", "scripts/build-fixture.ts", "scripts/route-probe.ts"]
 ---
 
 # OpenStreetMap, Overpass and OpenFreeMap etiquette
@@ -48,3 +48,14 @@ Around the hero (the walker, else the planner's start) the app loads the z14 til
 - **Focus tiles (requirement 26).** The z14 tiles within 2.5 km of the A → B finish the player tapped and of the (at most two) places the view rested at beyond the hero's rings, finish first, nearest first: 9 to 13 tiles each. They use the ring lane (2 slots, 60 starts a minute, same pauses and connection policy) and their own session cap of 120 tiles, so they are not starved by the ring cap.
 - **Walking graph of a long A → B (routing requirement 14).** More than 4 km from start to finish, the z14 tiles of the cells along the line (half width 1 to 2 km) are loaded for the walking graph: 25 tiles and 5.8 MB for 9 km in València, through the same 4-slot client, cache first, two retries, 40 s plus 1.5 s per tile above 16. Nothing is loaded for cells that are in the graph already.
 - **No other prefetch.** Nothing outside R and the focus tiles, nothing for zooms the view is not at.
+
+## Photon (destination search, routing requirement 17)
+
+The A → B destination field asks Photon (`https://photon.komoot.io/api/`), a free geocoder without a key whose usage policy allows search-as-you-type. Never Nominatim (its policy forbids autocomplete). Rules (`src/geocode/`):
+
+- **Only typed queries.** At least 3 characters, 300 ms after the last key, one request in flight (a newer query aborts the older one), `limit=5`, `lat` and `lon` of the start as the bias, `bbox` of the 10 km planning range around it (without it the best matches were in other towns), `lang=en` for English only (`lang=es` answers 400: Photon supports default, de, en and fr; Spanish uses the default, local names). The last 20 answers are kept in memory for the session; nothing is stored on the device and nothing is sent while offline, from the demo run or from a test.
+- **Quiet on failure.** An error, a non-2xx answer or a timeout (8 s) shows the friendly line and waits for the next keystroke; no automatic retry, no loop.
+- **Identification.** The browser sends its own Referer and User-Agent. Node scripts that call it (the screenshot script, a few requests) send a descriptive User-Agent with the contact address.
+- **Attribution.** "Búsqueda: Photon · © OpenStreetMap" / "Search: Photon · © OpenStreetMap" is shown wherever results are listed (the data is OpenStreetMap, ODbL).
+- **Service worker.** It ignores every cross-origin request, so search answers are never cached by it.
+

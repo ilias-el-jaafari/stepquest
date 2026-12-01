@@ -40,7 +40,6 @@ export type AppState = {
   intro: boolean
   start: LatLon
   end: LatLon | undefined
-  placing: 'start' | 'end'
   result: PlanResult | undefined
   safePlan: SafePlan | undefined
   usingNormal: boolean
@@ -57,15 +56,12 @@ export type AppState = {
   isDemo: boolean
   liveBox: BBox | undefined
   askHere: boolean
-  viewCentre: LatLon | undefined
   locate: LocateStatus
   mapStatus: MapStatus
   /** The quest on screen was restored after a reload. */
   resumed: boolean
   /** A saved quest exists on a live map that could not be loaded. */
   resumeFailed: boolean
-  coordsText: string
-  coordsError: boolean
 }
 
 export type AppAction =
@@ -74,8 +70,8 @@ export type AppAction =
   | { type: 'settings'; patch: Partial<Settings> }
   | { type: 'mode'; mode: RouteMode }
   | { type: 'avoid'; list: readonly string[] }
-  | { type: 'place'; which: 'start' | 'end' }
-  | { type: 'point'; p: LatLon; street?: { name?: string; none?: boolean } }
+  /** The A → B finish: a tap on the map (snapped to a street) or a chosen search result. The start is never set this way (routing requirement 17). */
+  | { type: 'finish'; p: LatLon; street?: { name?: string; none?: boolean } }
   | { type: 'pickStreet'; name: string | undefined }
   | { type: 'pickMode'; on: boolean }
   | { type: 'pickCancel' }
@@ -90,8 +86,6 @@ export type AppAction =
   | { type: 'locate'; status: LocateStatus }
   | { type: 'located'; p: LatLon }
   | { type: 'askHere'; on: boolean }
-  | { type: 'view'; centre: LatLon | undefined }
-  | { type: 'areaLoaded'; box: BBox; at: LatLon }
   | { type: 'liveRestored'; box: BBox }
   | { type: 'demo' }
   | { type: 'resetPoints' }
@@ -99,10 +93,6 @@ export type AppAction =
   | { type: 'resumed' }
   | { type: 'resumeFailed' }
   | { type: 'questStarted' }
-  | { type: 'coords'; text: string }
-  | { type: 'coordsError'; on: boolean }
-
-export const DEFAULT_COORDS_TEXT = '39.4935, -0.3920'
 
 /** The state of a self-playing demo run: fixed settings, no intro, nothing read from the device. */
 export function demoAppState(settings: Settings): AppState {
@@ -117,7 +107,6 @@ export function initialAppState(): AppState {
     intro: !hasSeenOnboarding(),
     start: DEMO_AREA.defaultStart,
     end: DEMO_AREA.defaultEnd,
-    placing: 'start',
     result: undefined,
     safePlan: undefined,
     usingNormal: false,
@@ -129,13 +118,10 @@ export function initialAppState(): AppState {
     isDemo: true,
     liveBox: undefined,
     askHere: false,
-    viewCentre: undefined,
     locate: { state: 'idle' },
     mapStatus: 'loading',
     resumed: false,
     resumeFailed: false,
-    coordsText: DEFAULT_COORDS_TEXT,
-    coordsError: false,
   }
 }
 
@@ -158,8 +144,6 @@ const reachable = (start: LatLon, end: LatLon | undefined, settings: Settings): 
 /** The finish the demo area starts with is a place in Benicalap, not one the player chose. */
 const isDemoEnd = (end: LatLon | undefined) => !!end && end.lat === DEMO_AREA.defaultEnd.lat && end.lon === DEMO_AREA.defaultEnd.lon
 
-const placingFor = (mode: RouteMode): 'start' | 'end' => (mode === 'oneway' ? 'end' : 'start')
-
 export function appReducer(s: AppState, a: AppAction): AppState {
   switch (a.type) {
     case 'tab':
@@ -172,16 +156,12 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     }
     case 'mode': {
       if (a.mode === s.settings.mode) return s
-      const next = clearPlan({ ...s, settings: { ...s.settings, mode: a.mode } })
-      // The next tap sets the finish in A → B (requirement 12.7), the start in a loop.
-      return { ...next, placing: placingFor(a.mode) }
+      return clearPlan({ ...s, settings: { ...s.settings, mode: a.mode } })
     }
     case 'avoid':
       return clearPlan({ ...s, avoid: a.list })
-    case 'place':
-      return s.placing === a.which ? s : { ...s, placing: a.which }
-    case 'point':
-      return clearPlan(s.settings.mode === 'oneway' && s.placing === 'end' ? { ...s, end: a.p, finishNote: a.street ? { ...a.street, at: a.p } : undefined } : { ...s, start: a.p, finishNote: undefined })
+    case 'finish':
+      return clearPlan({ ...s, end: a.p, finishNote: a.street ? { ...a.street, at: a.p } : undefined })
     case 'pickStreet': {
       if (!a.name) return { ...s, pickNote: { ok: false } }
       return clearPlan({ ...s, pickNote: { ok: true, name: a.name }, pickingAvoid: false, tab: 'bag', avoid: addAvoid(s.avoid, a.name) })
@@ -214,15 +194,11 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     case 'locate':
       return { ...s, locate: a.status, askHere: a.status.state === 'locating' ? false : s.askHere }
     case 'located':
-      return clearPlan({ ...s, start: a.p, end: reachable(a.p, s.end, s.settings) && !isDemoEnd(s.end) ? s.end : undefined, placing: placingFor(s.settings.mode) })
+      return clearPlan({ ...s, start: a.p, end: reachable(a.p, s.end, s.settings) && !isDemoEnd(s.end) ? s.end : undefined })
     case 'areaGrown':
       return { ...s, isDemo: false, liveBox: s.liveBox ? unionBox([s.liveBox, a.box]) : a.box }
     case 'askHere':
       return s.askHere === a.on ? s : { ...s, askHere: a.on }
-    case 'view':
-      return { ...s, viewCentre: a.centre }
-    case 'areaLoaded':
-      return clearPlan({ ...s, askHere: false, isDemo: false, liveBox: a.box, start: a.at, end: undefined, placing: placingFor(s.settings.mode), viewCentre: undefined })
     case 'liveRestored':
       return { ...s, isDemo: false, liveBox: a.box }
     case 'demo':
@@ -237,9 +213,5 @@ export function appReducer(s: AppState, a: AppAction): AppState {
       return { ...s, resumeFailed: true }
     case 'questStarted':
       return s.resumed ? { ...s, resumed: false } : s
-    case 'coords':
-      return { ...s, coordsText: a.text }
-    case 'coordsError':
-      return s.coordsError === a.on ? s : { ...s, coordsError: a.on }
   }
 }

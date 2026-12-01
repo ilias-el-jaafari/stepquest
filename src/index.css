@@ -1599,20 +1599,6 @@ button.hud-msg.sound-resume {
   flex: 1 1 100%;
 }
 
-.area-toast .area-error {
-  color: #b3122e;
-}
-
-details.advanced {
-  margin: 8px 0;
-}
-
-details.advanced summary {
-  cursor: pointer;
-  font-size: 8px;
-  margin-bottom: 8px;
-}
-
 /* ---------- Retro UX: 8-bit panels, console frame, big touch targets, stepwise motion ---------- */
 
 :root {
@@ -2713,4 +2699,59 @@ select {
 .crash-ghost {
   display: block;
   margin: 0 0 8px;
+}
+
+/* Destination search (routing requirement 17): the combobox and its list sit inline in the planner, so the list never leaves the screen. */
+.dest {
+  margin-top: 10px;
+}
+
+.dest .field {
+  margin-top: 0;
+}
+
+.dest-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 3px solid #000;
+  background: #fff;
+  max-height: 168px;
+  overflow-y: auto;
+}
+
+.dest-list[hidden] {
+  display: none;
+}
+
+.dest-option {
+  min-height: 44px;
+  padding: 8px;
+  font-size: 8px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  border-top: 2px solid #d9d2bd;
+}
+
+.dest-option:first-child {
+  border-top: 0;
+}
+
+.dest-option.on,
+.dest-option:hover {
+  background: var(--gold);
+}
+
+.dest-credit {
+  margin: 4px 0 0;
+  font-size: 8px;
+  line-height: 1.5;
+  color: var(--frame-dark);
+}
+
+.dest-clear {
+  flex: none;
+  min-width: 36px;
 }

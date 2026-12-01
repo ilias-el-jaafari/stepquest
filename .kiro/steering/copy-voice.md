@@ -66,13 +66,15 @@ Action verbs the test accepts (`src/i18n/errorCopy.test.ts`, keep both in step):
 | --- | --- | --- |
 | Goal shorter than the A→B path | Too short: the direct way from A to B is already {min} steps. Pick at least {min} steps or move the finish closer. | Even a ghost needs {min} steps. Tap the button or move the finish closer. |
 | Streets would not load | The streets here would not load. Check your connection and try again. | The streets are hiding from me. Check your signal and tap “Retry”. |
-| Location denied | Location permission was denied. Allow it in the browser settings, or tap the map to set the start. | Without your location I’m flying blind. Turn it on, or tap the map. |
+| Location denied | Location permission was denied. Allow it in the browser settings, or tap the map to set the start. | Without your location I can’t start you. Turn it on, or play the demo. |
+| Search finds nothing / fails / offline (L1) | (new) | That spot isn’t on my map near you. Try another name or tap the map. |
 
 | Estado | Antes (ES) | Después (ES) |
 | --- | --- | --- |
 | Objetivo menor que el camino A→B | Demasiado corto: el camino directo de A a B ya son {min} pasos. Pon al menos {min} pasos o acerca la meta. | Ni un fantasma llega así: mínimo {min} pasos. Toca el botón o acerca la meta. |
 | Calles sin cargar | No se han podido cargar las calles de aquí. Revisa la conexión e inténtalo de nuevo. | Las calles se me esconden. Revisa la conexión y toca «Reintentar». |
-| Ubicación denegada | Has denegado el permiso de ubicación. Actívalo en los ajustes del navegador o toca el mapa para poner la salida. | Sin tu ubicación voy a ciegas. Actívala o toca el mapa. |
+| Ubicación denegada | Has denegado el permiso de ubicación. Actívalo en los ajustes del navegador o toca el mapa para poner la salida. | Sin tu ubicación no sé dónde empezar. Actívala o juega la demo. |
+| Búsqueda sin resultados / fallo / sin red (L1) | (nuevo) | Ese sitio no sale en mi mapa cerca de ti. Prueba otro nombre o toca el mapa. |
 
 ### The closest-route note (not an error)
 
@@ -107,3 +109,10 @@ Enforced by `src/i18n/voice.test.ts`; extend the list there and here together.
 
 - EN: cannot be disabled, can't be turned off, no switch, always on, we decided, by design, hackathon, judges, Kiroween, Resurrection, Overpass, API, cache, worker, spec, A*, graph, tile, chunk, development, developer.
 - ES: no se puede desactivar, no se puede apagar, hemos decidido, hemos elegido, sin interruptor, siempre activo, jueces, hackatón, caché, grafo, tesela, desarrollo.
+
+## The start is you, the finish is a search (task L1)
+
+- The player never places a start. Say "your location" or "where you are"; never "pick a start" or "set the start" (Spanish: no «poner la salida»).
+- The destination field is "Where do you want to go?" / «¿A dónde quieres ir?». Search errors always offer the other way out: "tap the map" / «toca el mapa».
+- Location errors offer the demo as the way out: "play the demo" / «juega la demo».
+

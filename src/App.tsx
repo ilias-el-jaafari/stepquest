@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { bboxContains, haversine, type LatLon } from './geo/geo.ts'
+import { haversine, type LatLon } from './geo/geo.ts'
 import { useI18n } from './i18n/index.ts'
+import { useDestinationSearch } from './app/useDestinationSearch.ts'
+import type { Suggestion } from './geocode/photon.ts'
 import { nearestStreet, avoidedPolylines, streetNames } from './routing/safety.ts'
 import { addAvoid, removeAvoid, saveAvoid } from './ui/avoidList.ts'
 import { Onboarding } from './ui/Onboarding.tsx'
@@ -17,7 +19,7 @@ import { walkerFor } from './hero/look.ts'
 import { useLook } from './hero/useLook.ts'
 import { deviceVibrate, installPressFeedback } from './ui/pressFeedback.ts'
 import { useQuestRunner } from './ui/useQuestRunner.ts'
-import { clampSteps, parseCoords, saveSettings } from './ui/settings.ts'
+import { clampSteps, saveSettings } from './ui/settings.ts'
 import { AppHeader } from './ui/AppHeader.tsx'
 import { BagContent, type SimOptions } from './ui/BagSheet.tsx'
 import { HeroContent } from './ui/HeroSheet.tsx'
@@ -32,7 +34,7 @@ import { demoAppState } from './app/appState.ts'
 import { useDemoRun } from './app/useDemoRun.ts'
 import { useOnline } from './app/useOnline.ts'
 import { useAppState } from './app/useAppState.ts'
-import { useArea, worldBox } from './app/useArea.ts'
+import { useArea } from './app/useArea.ts'
 import { useNumberFields } from './app/useNumberFields.ts'
 import { usePlanner } from './app/usePlanner.ts'
 import { useToday } from './app/useToday.ts'
@@ -42,7 +44,7 @@ type Reroute = (q: QuestState) => Promise<ReroutePatch | undefined>
 
 /** Screen layout and wiring. State lives in `app/` (reducer and hooks); the pieces on screen are in `ui/`. */
 export default function App() {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   // `?demo=1` plays a whole quest by itself (for recording); read once per visit.
   const [demo] = useState(() => typeof location !== 'undefined' && parseDemo(location.search) !== undefined)
   const walkerArt = walkerFor(useLook()).down[0]!
@@ -65,7 +67,7 @@ export default function App() {
   const runner = useQuestRunner(reroute, { persist: !demo })
   const questActive = !!runner.quest
   const keep = runner.quest?.route.points ?? (state.result?.ok ? state.result.route.points : undefined)
-  const { world, live, ensureWalk, locateMe, loadLiveAround, loadView, backToDemo, retryBoot, onViewBox, load, lod, roam } = useArea({ state, latest, dispatch, beginQuest: runner.begin, questActive, keep, online, demo, hero: runner.quest?.player ?? state.start })
+  const { world, live, ensureWalk, locateMe, backToDemo, retryBoot, onViewBox, load, lod, roam } = useArea({ state, latest, dispatch, beginQuest: runner.begin, questActive, keep, online, demo, hero: runner.quest?.player ?? state.start })
   const planner = usePlanner({
     world,
     ensureWalk: demo ? undefined : ensureWalk,
@@ -118,19 +120,18 @@ export default function App() {
     (p: LatLon, zoom: number) => {
       const s = latest.current
       if (s.pickingAvoid) return dispatch({ type: 'pickStreet', name: world ? nearestStreet(world.data, p) : undefined })
-      // Placing the A → B finish: it snaps to the street under the tap, at any zoom (requirement 25.7).
-      if (s.settings.mode === 'oneway' && s.placing === 'end') {
-        const hit = snapAnswer(p, zoom, world?.grid.metresPerTile ?? 5)
-        if (hit.state === 'street') return dispatch({ type: 'point', p: hit.snap.point, street: { name: hit.snap.name } })
-        // Every tile in reach is loaded and none holds a walkable street: say so now, not after planning (requirement 26.8).
-        if (hit.state === 'none') return dispatch({ type: 'point', p, street: { none: true } })
-      }
-      dispatch({ type: 'point', p })
+      // The start is where the player is (routing requirement 17): a tap only ever sets the A → B finish.
+      if (s.settings.mode !== 'oneway') return
+      // The finish snaps to the street under the tap, at any zoom (requirement 25.7).
+      const hit = snapAnswer(p, zoom, world?.grid.metresPerTile ?? 5)
+      if (hit.state === 'street') return dispatch({ type: 'finish', p: hit.snap.point, street: { name: hit.snap.name } })
+      // Every tile in reach is loaded and none holds a walkable street: say so now, not after planning (requirement 26.8).
+      if (hit.state === 'none') return dispatch({ type: 'finish', p, street: { none: true } })
+      dispatch({ type: 'finish', p })
     },
     [latest, dispatch, world, snapAnswer],
   )
   const onLocate = useCallback(() => void locateMe(), [locateMe])
-  const onView = useCallback((centre: LatLon) => dispatch({ type: 'view', centre }), [dispatch])
 
   const { result, start, end } = state
   const shown = result?.ok ? result.route : result?.closest
@@ -144,7 +145,6 @@ export default function App() {
   const focusKey = shown ? `route:${shown.nodes.length}:${shown.distanceM}` : `pts:${settings.mode}:${end ? 'e' : ''}:${world ? 'w' : ''}`
 
   const finishNote = settings.mode === 'oneway' && state.finishNote && end && state.finishNote.at.lat === end.lat && state.finishNote.at.lon === end.lon ? state.finishNote : undefined
-  const outsideView = !!world && !!state.viewCentre && !bboxContains(worldBox(world), state.viewCentre)
   const loading = live.status.state === 'loading' ? { done: live.status.done, total: live.status.total } : undefined
   const locating = state.locate.state === 'locating' || state.locate.state === 'loadingArea'
 
@@ -175,10 +175,12 @@ export default function App() {
     )
   }
 
-  const loadFromCoords = () => {
-    const coords = parseCoords(state.coordsText)
-    dispatch({ type: 'coordsError', on: !coords })
-    if (coords) void loadLiveAround(coords)
+  const searchBias = useCallback(() => latest.current.start, [latest])
+  const search = useDestinationSearch({ bias: searchBias, locale, online })
+  /** A chosen suggestion is the finish, exactly as a map tap would set it, and the plan starts at once (routing requirement 17.8). */
+  const onChoose = (sg: Suggestion) => {
+    dispatch({ type: 'finish', p: { lat: sg.lat, lon: sg.lon }, street: { name: sg.label } })
+    planner.plan(false)
   }
 
   useDemoRun({ demo, world, result: state.result, plan: planner.plan, start: startQuest, questActive })
@@ -239,7 +241,6 @@ export default function App() {
                 sights={planSights}
                 onLocate={onLocate}
                 locating={locating}
-                onView={onView}
               />
             ) : state.mapStatus === 'failed' ? (
               <div className="map map-loading map-error" data-testid="map-error">
@@ -263,13 +264,10 @@ export default function App() {
               picking={state.pickingAvoid}
               noStreet={state.pickNote?.ok === false}
               loading={loading}
-              outsideView={outsideView}
               finish={finishNote}
               finishM={finishNote && end ? haversine(start, end) : undefined}
               askHere={state.askHere}
-              errorCode={live.status.state === 'error' ? live.status.code : undefined}
               onCancelPick={() => dispatch({ type: 'pickCancel' })}
-              onLoadView={() => void loadView()}
               onLocate={onLocate}
               onDismissAsk={() => dispatch({ type: 'askHere', on: false })}
             />
@@ -279,7 +277,10 @@ export default function App() {
           <Sheet tab="map" active={tab === 'map'} className="planner" keepSpace>
             <PlannerPanel
               settings={settings}
-              placing={state.placing}
+              finish={end}
+              search={search}
+              onChoose={onChoose}
+              onDemo={state.isDemo ? undefined : () => void backToDemo()}
               hasEnd={!!end}
               result={result}
               planning={state.plan.status === 'running'}
@@ -296,7 +297,6 @@ export default function App() {
               mapReady={!!world}
               fields={fields}
               onMode={(mode) => dispatch({ type: 'mode', mode })}
-              onPlace={(which) => dispatch({ type: 'place', which })}
               onToggle={() => dispatch({ type: 'togglePlanner' })}
               onPlan={planner.plan}
               onStart={startQuest}
@@ -341,11 +341,7 @@ export default function App() {
               start={start}
               now={today.now}
               isDemo={state.isDemo}
-              coordsText={state.coordsText}
-              coordsError={state.coordsError}
               liveStatus={live.status}
-              onCoordsText={(text) => dispatch({ type: 'coords', text })}
-              onLoadLive={loadFromCoords}
               onBackToDemo={() => void backToDemo()}
               onShowIntro={() => dispatch({ type: 'intro', open: true })}
             />

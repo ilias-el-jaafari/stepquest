@@ -8,7 +8,7 @@ StepQuest (the display name lives in `APP_NAME` in `src/config/brand.ts`) turns 
 
 ## Who it is for
 
-People who already chase a daily step count and want a reason to walk a new route: pick a start, choose a loop or an A→B walk, set a goal, and get a route that matches it, with checkpoints to collect on the way.
+People who already chase a daily step count and want a reason to walk a new route: start where you stand, choose a loop or an A→B walk (finish by searching a place or tapping the map), set a goal, and get a route that matches it, with checkpoints to collect on the way.
 
 ## Core promise
 

@@ -14,11 +14,7 @@ type Props = {
   /** Moment for "today" in the sunrise and sunset line. */
   now: number
   isDemo: boolean
-  coordsText: string
-  coordsError: boolean
   liveStatus: LiveStatus
-  onCoordsText: (text: string) => void
-  onLoadLive: () => void
   onBackToDemo: () => void
   onShowIntro: () => void
 }
@@ -27,7 +23,6 @@ type Props = {
 export function SettingsContent(p: Props) {
   const { t, locale, setLocale } = useI18n()
   const decor = useSyncExternalStore(subscribeDecor, decorOn)
-  const loading = p.liveStatus.state === 'loading'
   return (
     <>
       <div className="box">
@@ -63,16 +58,6 @@ export function SettingsContent(p: Props) {
         <h2 className="box-title">{t('data.label')}</h2>
         <p className="hint">{p.isDemo ? t('data.demo', { name: DEMO_AREA.name }) : t('data.live', { lat: formatCoord(p.start.lat), lon: formatCoord(p.start.lon) })}</p>
         <p className="hint">{t('data.howTo')}</p>
-        <details className="advanced">
-          <summary>{t('data.advanced')}</summary>
-          <label className="field">
-            <span className="hint">{t('data.coords')}</span>
-            <input type="text" autoComplete="off" spellCheck={false} value={p.coordsText} aria-invalid={p.coordsError} onChange={(e) => p.onCoordsText(e.target.value)} />
-          </label>
-          <button type="button" className="pix-btn" disabled={loading} onClick={p.onLoadLive}>
-            {loading ? t('data.loading') : t('data.load')}
-          </button>
-        </details>
         <div className="actions">
           {!p.isDemo && (
             <button type="button" className="pix-btn" onClick={p.onBackToDemo}>
@@ -80,9 +65,6 @@ export function SettingsContent(p: Props) {
             </button>
           )}
         </div>
-        {p.coordsError && (
-          <GhostNote role="alert">{t('data.badCoords')}</GhostNote>
-        )}
         {p.liveStatus.state === 'done' && <p className="hint">{t(p.liveStatus.fromCache ? 'data.fromCache' : 'data.fetched')}</p>}
         {p.liveStatus.state === 'error' && <GhostNote>{t(`data.err.${p.liveStatus.code}`)}</GhostNote>}
       </div>

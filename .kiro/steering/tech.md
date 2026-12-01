@@ -24,6 +24,10 @@ inclusion: always
 - Components in `src/ui` are presentational (props in, callbacks out). Modal dialogs use `useModal` (focus in, Tab trap, Escape, focus back); the app behind the onboarding is `inert`. `ErrorBoundary` wraps the app and reads the language itself.
 - Production builds write `sw.js` (vite plugin, template in `src/pwa`): the app shell and the bundled demo map work offline; a new version waits for the user's "Update" tap.
 
+## Destination search (task L1)
+
+- `src/geocode`: Photon (`photon.komoot.io`, free, keyless, autocomplete allowed; never Nominatim) behind a pure state machine (3 characters, 300 ms, one request in flight, stale answers ignored, 20 answers in memory, results within `R_FAR_M` of the start). The service worker never caches it (cross-origin); the page has no CSP. Rules: `osm-etiquette.md`.
+
 ## Domain logic (pure TypeScript, no DOM)
 
 - `src/geo`: haversine, destination, local equirectangular projection, steps ↔ metres.

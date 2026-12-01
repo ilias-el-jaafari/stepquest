@@ -25,7 +25,7 @@ afterEach(async () => {
   host.remove()
 })
 
-const base = { picking: false, noStreet: false, loading: undefined, outsideView: false, askHere: false, errorCode: undefined, onCancelPick: () => {}, onLoadView: () => {}, onLocate: () => {}, onDismissAsk: () => {} }
+const base = { picking: false, noStreet: false, loading: undefined, askHere: false, onCancelPick: () => {}, onLocate: () => {}, onDismissAsk: () => {} }
 
 async function show(locale: 'en' | 'es', finish?: { name?: string; none?: boolean }, finishM?: number) {
   // The language is read when the provider mounts, so every call mounts a fresh one.

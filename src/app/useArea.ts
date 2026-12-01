@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { bboxContains, type BBox, type LatLon } from '../geo/geo.ts'
 import { corridorCells, isCorridor } from '../world/corridor.ts'
-import { formatCoordPair } from '../geo/coords.ts'
 import { stepsToMetres } from '../geo/steps.ts'
 import { defaultCache } from '../osm/cache.ts'
 import { areaForWalk } from '../osm/overpass.ts'
+import { walkCovered } from '../world/walkCover.ts'
 import { locateOnce } from '../quest/geolocation.ts'
 import { routeNearBbox } from '../quest/migrate.ts'
 import type { QuestState } from '../quest/quest.ts'
 import { clearQuest, loadQuest } from '../quest/storage.ts'
-import { AUTO_LOAD_SETTLE_MS, shouldAutoLoad } from '../ui/autoLoad.ts'
 import { loadDemoWorld, useLiveLoader, type World } from '../ui/useMapData.ts'
 import { cellKey, cellOf, cellsBBox, cellsInBBox } from '../world/cells.ts'
 import { enrichFromOverpass, type WalkProgress } from '../world/walkArea.ts'
@@ -97,8 +96,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
     [setWorld],
   )
   const [load, setLoad] = useState<MapLoad>(IDLE_LOAD)
-  // With a route planned or a quest running the frame follows the view; otherwise a view that rests
-  // outside it gets the "load this area" behaviour below (requirement 20.17).
+  // With a route planned or a quest running the frame follows the view.
   // A streamed map always follows the view (the camera is not tied to the frame; map-rendering requirement 26.2).
   const follows = STREAMING_ENABLED && !demo
   const reanchor = follows || !!state.result?.ok || questActive
@@ -126,7 +124,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
 
   /**
    * Make sure the walking graph covers the start (and the finish): nothing to do when their cells are in
-   * the graph (the bundled extract included); else load the cells of the walk from tiles, into the world on
+   * the graph with a street in reach (`walkCovered`, the bundled extract included); else load the cells of the walk from tiles, into the world on
    * screen when they are in its frame, else into a new world centred on the walk. Joins a load already
    * running. Throws `WalkAreaError`. Resolves with the world to plan on.
    */
@@ -135,7 +133,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
       const w = worldRef.current
       const lv = w?.live
       if (!w || !lv) return w
-      const covered = (p: LatLon) => lv.hasGraph(cellOf(p))
+      const covered = (p: LatLon) => walkCovered(lv, w.graph, p)
       const targetM = stepsToMetres(need.targetSteps, need.strideM)
       // A walk across the city loads the cells along the line between start and finish, wherever the frame is (routing requirement 14).
       if (isCorridor(need.start, need.end)) {
@@ -149,15 +147,18 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
         enrichAround(next, cellsBBox(missing))
         return next
       }
-      if (covered(need.start) && (!need.end || covered(need.end))) return w
+      const bare = [need.start, need.end].filter((p): p is LatLon => !!p && !covered(p)).map((p) => cellKey(cellOf(p)))
+      if (!bare.length) return w
       const box = areaForWalk(need.start, targetM, need.end)
       const cells = cellsInBBox(box)
       let next: World
       if (cells.every((c) => lv.inFrame(c))) {
         next = await liveGrow(
           lv,
-          cells.filter((c) => !lv.hasGraph(c)),
+          // Cells with no record, and the cells of the start and finish that have no street within reach (walking records beside the other source's).
+          cells.filter((c) => !lv.hasWalk(c) && (!lv.hasGraph(c) || bare.includes(cellKey(c)))),
           onProgress,
+          { alongside: true },
         )
         if (worldRef.current?.live === lv) setWorld(next)
       } else {
@@ -177,24 +178,6 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
     return { start: s.start, end: s.settings.mode === 'oneway' ? s.end : undefined, targetSteps: s.settings.targetSteps, strideM: s.settings.strideM }
   }, [latest])
 
-  /** Load the live OSM area around a point and make it the start. */
-  const loadLiveAround = useCallback(
-    async (coords: LatLon): Promise<boolean> => {
-      const { settings } = latest.current
-      const box = areaForWalk(coords, stepsToMetres(settings.targetSteps, settings.strideM))
-      try {
-        const w = await liveLoad(box)
-        setWorld(w)
-        dispatch({ type: 'areaLoaded', box, at: coords })
-        enrichAround(w, box)
-        return true
-      } catch {
-        return false
-      }
-    },
-    [latest, dispatch, liveLoad, setWorld, enrichAround],
-  )
-
   /** `loaded` is the world just loaded at start-up (state is not updated yet then). */
   const locateMe = useCallback(
     async (loaded?: World) => {
@@ -206,7 +189,6 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
         return
       }
       const p = { lat: res.fix.lat, lon: res.fix.lon }
-      dispatch({ type: 'coords', text: formatCoordPair(p) })
       // The start is the fix, whatever the map holds; the streets around it come next (requirement 6e).
       dispatch({ type: 'located', p })
       const covered = current ? (current.live ? current.live.hasGraph(cellOf(p)) : bboxContains(worldBox(current), p)) : false
@@ -270,11 +252,6 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
     void boot()
   }, [boot])
 
-  const loadView = useCallback(async () => {
-    const centre = latest.current.viewCentre
-    if (centre) await loadLiveAround(centre)
-  }, [latest, loadLiveAround])
-
   const backToDemo = useCallback(async () => {
     try {
       setWorld(await loadDemoWorld())
@@ -283,26 +260,6 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
       dispatch({ type: 'mapStatus', status: 'failed' })
     }
   }, [dispatch, setWorld])
-
-  // Resting the map outside the loaded area loads it, when no route would be lost. One request at a
-  // time, after the map has settled; a failed spot is not retried until the view moves away (the
-  // Overpass client also waits at least 10 s between requests).
-  const failedAt = useRef<LatLon>(undefined)
-  const bbox = world ? worldBox(world) : undefined
-  const { viewCentre } = state
-  const hasPlan = !!state.result?.ok || questActive
-  const busy = live.status.state === 'loading' || state.locate.state === 'locating' || state.locate.state === 'loadingArea'
-  useEffect(() => {
-    if (demo || !bbox || !viewCentre) return
-    // A streamed map follows the view by itself; the replacement below is for maps that do not.
-    if (follows || !shouldAutoLoad({ bbox, centre: viewCentre, busy, hasPlan, failedAt: failedAt.current })) return
-    const timer = setTimeout(() => {
-      void loadLiveAround(viewCentre).then((ok) => {
-        if (!ok) failedAt.current = viewCentre
-      })
-    }, AUTO_LOAD_SETTLE_MS)
-    return () => clearTimeout(timer)
-  }, [bbox, viewCentre, busy, hasPlan, loadLiveAround, demo, follows])
 
   // Prefetch (requirement 6e.2): as soon as the start is known, load the streets the plan will need, so the plan button
   // usually finds them. A start that failed to load is not tried again until it, the finish or the goal changes.
@@ -322,5 +279,5 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
     return () => clearTimeout(timer)
   }, [demo, ready, online, start, end, mode, targetSteps, strideM, ensureWalk, needNow])
 
-  return { world, live, ensureWalk, locateMe, loadLiveAround, loadView, backToDemo, retryBoot: boot, onViewBox, load, lod, roam: follows }
+  return { world, live, ensureWalk, locateMe, backToDemo, retryBoot: boot, onViewBox, load, lod, roam: follows }
 }

@@ -360,14 +360,13 @@ describe('active quest UI', () => {
     expect(host.querySelector('[data-testid="area-toast"]')).toBeNull()
   })
 
-  it('offers planning where you are when permission was not given yet, and hides coordinates under Advanced', async () => {
+  it('offers planning where you are when permission was not given yet, and has no way to type or pick a start', async () => {
     Object.defineProperty(navigator, 'permissions', { configurable: true, value: { query: async () => ({ state: 'prompt' }) } })
     await act(async () => root.render(<I18nProvider><App /></I18nProvider>))
     await waitFor(() => !!host.querySelector('[data-testid="area-toast"]'))
     expect(host.querySelector('[data-testid="area-toast"]')!.textContent).toContain('Plan your walk around where you are?')
-    const details = host.querySelector('details.advanced') as HTMLDetailsElement
-    expect(details.open).toBe(false)
-    expect(details.querySelector('input[type="text"]')).not.toBeNull()
+    expect(host.querySelector('details.advanced')).toBeNull()
+    expect(host.textContent).not.toContain('Coordinates')
   })
 
   it('folds the planner to the route line once a route is planned, and folds the quest stats', async () => {

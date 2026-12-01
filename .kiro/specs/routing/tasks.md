@@ -102,3 +102,17 @@ Each bug task starts with a failing regression test (fixture-based, Benicalap, n
   - [ ] K1.6 Goal sanity script `sq-tools/k1goals.mjs`, shots `K1-goal1000-*`, perf once
     - _Requirements: 15.8_
 
+- [ ] L1 Start is the location; destination search (Photon)
+  - [ ] L1.1 Specs, `osm-etiquette.md`, `copy-voice.md`, error-copy table (this task, before code)
+    - _Requirements: 17.1 to 17.13_
+  - [ ] L1.2 `geocode/photon.ts` and `geocode/search.ts` with tests first (debounce, min chars, stale answers property test, distance filter, labels, errors)
+    - _Requirements: 17.5, 17.6, 17.9, 17.12_
+  - [ ] L1.3 Remove start picking (chips, Loop tap, coordinates, Load this area, `placing`) and its strings; location-denied copy with the demo way out
+    - _Requirements: 17.1 to 17.3_
+  - [ ] L1.3b `walkCovered`: a cell with only a partial record of another source is not covered (found in the browser check)
+    - _Requirements: 17.13_
+  - [ ] L1.4 `DestinationSearch` combobox, wiring in `App.tsx`, choosing plans, EN/ES copy and parity
+    - _Requirements: 17.4, 17.7, 17.8, 17.10, 17.11_
+  - [ ] L1.5 Service worker pin test, README and submission texts, shots `L1-*`, perf once
+    - _Requirements: 17.12, 17.13_
+

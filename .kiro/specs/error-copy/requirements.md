@@ -41,7 +41,7 @@ Floor Mesters (UX, Kiro) judged: "an error message that makes me laugh. If I smi
 | Goal outside the allowed range | `error.outOfRange` | quest log | pick a number in `{min}`–`{max}`, tap "Plan quest" |
 | Goal longer than the area allows | `error.tooLong` | quest log | tap the suggested-steps button |
 | Closest route instead of a match (not an error: info tone, the route is ready to start) | `result.closest` | planner, quest log | tap "Start quest", or "Another route" or move the start |
-| Point outside the loaded map | `error.outsideArea`, `area.outside` | quest log, map banner | tap "Load this area" |
+| Point outside the loaded map | `error.outsideArea` | quest log | pick a nearer finish |
 | No walkable street near the point | `error.unreachable`, `map.finishNone` | quest log, finish note | tap closer to a street |
 | Start and finish are the same | `error.samePoint` | quest log | tap "Loop" or move the finish |
 | Planning failed, streets would not load, streets took too long | `error.planFailed`, `error.planStreets`, `error.planTimeout` | planner | tap "Retry" (the button keeps working) |
@@ -67,7 +67,7 @@ Floor Mesters (UX, Kiro) judged: "an error message that makes me laugh. If I smi
 
 | State | Key | Action in the line |
 | --- | --- | --- |
-| Weak GPS at "Use my location" | `loc.weak` | tap the map to place the start |
+| Weak GPS at "Use my location" | `loc.weak` | step into the open and tap "Use my location" |
 | Streets around the player would not load | `loc.areaFailed` | tap "Retry" |
 | Location unsupported, insecure, denied, unavailable, timed out, inaccurate | `loc.err.unsupported`, `insecure`, `denied`, `unavailable`, `timeout`, `inaccurate` | tap the map, turn location on, or step outside and tap "Use my location" |
 | Quest tracking unsupported, insecure, denied | `quest.err.unsupported`, `insecure`, `denied` | tap "Simulate instead" or turn location on |
@@ -81,7 +81,7 @@ Floor Mesters (UX, Kiro) judged: "an error message that makes me laugh. If I smi
 | State | Key | Action in the line |
 | --- | --- | --- |
 | Offline | `net.offline` | turn on data or wifi; saved areas still work |
-| Empty quest log (nothing planned) | `result.empty` | pick a start, set a goal, tap "Plan quest" |
+| Empty quest log (nothing planned) | `result.empty` | set a goal, tap "Plan quest" |
 | Sound paused by the phone | `sound.resume` | tap to turn the sound on |
 | Render crash (`ErrorBoundary`) | `crash.title`, `crash.body` | tap "Try again" or "Reload"; the saved quest is safe |
 
@@ -99,3 +99,8 @@ Floor Mesters (UX, Kiro) judged: "an error message that makes me laugh. If I smi
 2. THE SYSTEM SHALL have the test check that a label quoted in an error line is the text of another dictionary string, so a renamed button breaks the build.
 3. THE SYSTEM SHALL run the hook `error-copy-voice` when `src/i18n/en.ts` or `es.ts` is saved, to check new or changed error strings against "Mischief in errors" and the EN/ES parity.
 4. THE SYSTEM SHALL keep other tests from asserting the exact text of an error line: they use test ids or read the string from the dictionary.
+
+### Requirement E9 (task L1): Search and location lines
+
+1. THE SYSTEM SHALL write the destination-search lines (`dest.empty`, `dest.far`, `dest.error`, `dest.offline`) and the location lines (`loc.err.*`, `loc.weak`) in Wisp's voice, each with an action verb and a way out ("tap the map", "play the demo"), and SHALL list them in `ERROR_KEYS` so `errorCopy.test.ts` checks them.
+

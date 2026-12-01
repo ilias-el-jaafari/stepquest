@@ -14,6 +14,7 @@ src/
   tiles/                 TileGrid, rasterization, auto-tiling masks, diagonal smoothing
   town/                  lots, houses, gardens and landmark placement (town layout)
   world/                 streamed multi-area world: 0.01° cells, per-cell records, merge and stitching, frame tiles, live world, cell streamer, walking-area loader, Overpass tag enrichment
+  geocode/               Destination search: Photon URL, parsing, labels, distance filter, the debounced search machine (routing requirement 17)
   routing/               walking graph, A*, loop and A→B planners, checkpoints
   decor/                 Halloween decor: sprite art and atlas layout, seeded placement, zoom and day/night budget, motion, setting (see the halloween-decor spec)
   sights/                Landmarks along the route: classification of tiles and tags, corridor filter, top-two monuments, sprites and atlas, placement, hook (see the landmarks spec)

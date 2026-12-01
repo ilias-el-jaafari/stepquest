@@ -107,7 +107,9 @@ describe('source scan: no hard-coded user-facing text', () => {
 describe('source scan: numbers follow the language', () => {
   /** Files allowed to print a number with `toFixed`, and why. */
   const TO_FIXED_ALLOWED: Record<string, string> = {
-    'geo/coords.ts': 'coordinates are typed and parsed with a point (data.badCoords shows the format)',
+    'geo/coords.ts': 'coordinates are shown with a point in every language',
+    'geocode/photon.ts': 'coordinates in the search query string',
+    'geocode/search.ts': 'rounded coordinates in the in-memory cache key',
     'osm/overpass.ts': 'bounding box in the query string',
     'osm/demoArea.ts': 'bounding box in the query string',
   }

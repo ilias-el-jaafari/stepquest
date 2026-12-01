@@ -1,5 +1,8 @@
 import type { KeyboardEvent } from 'react'
 import { STEP_PRESETS } from '../app/constants.ts'
+import type { LatLon } from '../geo/geo.ts'
+import type { DestinationSearch } from '../geocode/search.ts'
+import type { Suggestion } from '../geocode/photon.ts'
 import type { LocateStatus, PlanError, PlanPhase } from '../app/appState.ts'
 import type { useNumberFields } from '../app/useNumberFields.ts'
 import { MAX_STEPS, MIN_STEPS } from '../geo/steps.ts'
@@ -7,6 +10,7 @@ import { paceFor } from '../ghost/pacer.ts'
 import { formatDecimal, formatKm, formatNumber } from '../i18n/format.ts'
 import { useI18n } from '../i18n/index.ts'
 import type { PlanResult, RouteMode } from '../routing/planner.ts'
+import { DestinationField } from './DestinationSearch.tsx'
 import { FieldNote } from './FieldNote.tsx'
 import { feasibility } from './feasibility.ts'
 import { GhostNote } from './GhostNote.tsx'
@@ -18,8 +22,11 @@ export type NumberFields = ReturnType<typeof useNumberFields>
 
 type Props = {
   settings: Settings
-  placing: 'start' | 'end'
   hasEnd: boolean
+  /** The A → B finish on the plan, and the search that can set it (routing requirement 17). */
+  finish: LatLon | undefined
+  search: DestinationSearch
+  onChoose: (s: Suggestion) => void
   result: PlanResult | undefined
   planning: boolean
   planFailed: boolean
@@ -38,7 +45,8 @@ type Props = {
   mapReady: boolean
   fields: NumberFields
   onMode: (mode: RouteMode) => void
-  onPlace: (which: 'start' | 'end') => void
+  /** Back to the bundled demo map: the way out of a location that cannot be found. */
+  onDemo?: () => void
   onToggle: () => void
   onPlan: (reroll: boolean) => void
   onStart: () => void
@@ -77,16 +85,8 @@ export function PlannerPanel(p: Props) {
               </button>
             ))}
           </div>
-          {settings.mode === 'oneway' && (
-            <div className="segmented small" role="group" aria-label={t('place.label')}>
-              {(['start', 'end'] as const).map((which) => (
-                <button key={which} type="button" aria-pressed={p.placing === which} className={`pix-btn ${p.placing === which ? 'on' : ''}`} onClick={() => p.onPlace(which)}>
-                  {t(which === 'start' ? 'place.start' : 'place.end')}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
+        {settings.mode === 'oneway' && <DestinationField search={p.search} finish={p.finish} onChoose={p.onChoose} />}
         <label className="field">
           <span className="box-title">{t('target.label')}</span>
           <span className="input-row">
@@ -124,7 +124,7 @@ export function PlannerPanel(p: Props) {
           ))}
         </div>
       </div>
-      <LocateMessage status={p.locate} onRetry={p.onRetryArea} />
+      <LocateMessage status={p.locate} onRetry={p.onRetryArea} onDemo={p.onDemo} />
       {shownRoute && (
         <p className={`route-line ${result?.ok ? 'ok' : 'bad'}`} data-testid="route-line">
           {t('result.short', { km: formatKm(shownRoute.distanceM, locale), steps: formatNumber(shownRoute.steps, locale), n: shownRoute.steps })}
