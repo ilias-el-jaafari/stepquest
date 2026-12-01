@@ -101,6 +101,8 @@ Each bug task starts with a failing regression test (fixture-based, Benicalap, n
     - _Requirements: 16.1 to 16.4_
   - [ ] K1.6 Goal sanity script `sq-tools/k1goals.mjs`, shots `K1-goal1000-*`, perf once
     - _Requirements: 15.8_
+  - [x] K1.7 "Use N steps" sets the goal, keeps the finish and plans again (`App.tsx` `onUseSteps`); App test `AppUseSteps.test.tsx` (search finish and map finish, EN and ES)
+    - _Requirements: 15.9_
 
 - [ ] L1 Start is the location; destination search (Photon)
   - [ ] L1.1 Specs, `osm-etiquette.md`, `copy-voice.md`, error-copy table (this task, before code)

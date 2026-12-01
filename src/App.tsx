@@ -183,6 +183,25 @@ export default function App() {
     planner.plan(false)
   }
 
+  // "Use N steps": the goal changes, then the plan runs again once the new goal is in the fields (planning earlier would read the old text).
+  const useStepsPending = useRef<number>(undefined)
+  const onUseSteps = (steps: number) => {
+    const n = clampSteps(steps)
+    useStepsPending.current = n
+    fields.setSteps(n)
+    // Nothing changes when the goal is already n: the effect would never see a new render.
+    if (settings.targetSteps === n && fields.stepsText === String(n)) {
+      useStepsPending.current = undefined
+      planner.plan(false)
+    }
+  }
+  useEffect(() => {
+    const n = useStepsPending.current
+    if (n === undefined || settings.targetSteps !== n || fields.stepsText !== String(n)) return
+    useStepsPending.current = undefined
+    planner.plan(false)
+  })
+
   useDemoRun({ demo, world, result: state.result, plan: planner.plan, start: startQuest, questActive })
 
   if (runner.quest && world) {
@@ -290,7 +309,7 @@ export default function App() {
               planProgress={state.plan.progress}
               planToken={state.plan.token}
               onRetryArea={onLocate}
-              onUseSteps={(steps) => fields.setSteps(clampSteps(steps))}
+              onUseSteps={onUseSteps}
               folded={plannerFolded}
               locate={state.locate}
               simulate={sim.simulate}
@@ -319,7 +338,7 @@ export default function App() {
               streets={streets}
               picking={state.pickingAvoid}
               pickNote={state.pickNote}
-              onUseSteps={(steps) => fields.setSteps(clampSteps(steps))}
+              onUseSteps={onUseSteps}
               onUseNormal={() => dispatch({ type: 'useNormal' })}
               onSim={(patch) => setSim((s) => ({ ...s, ...patch }))}
               onLocate={onLocate}
