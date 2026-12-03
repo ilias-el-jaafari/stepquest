@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { destination } from '../geo/geo.ts'
 import { audioEngine } from '../audio/engine.ts'
-import { WARMUP_MS } from '../ghost/pacer.ts'
+import { GHOST_LEAD_M, START_WALK_M, WARMUP_MS, pacerAlongM } from '../ghost/pacer.ts'
 import type { Phase } from '../render/daylight.ts'
 import { placeCheckpoints } from '../routing/checkpoints.ts'
 import { createQuest, type QuestState } from '../quest/quest.ts'
@@ -111,21 +111,67 @@ describe('useGhost', () => {
     expect(play.mock.calls.filter(([n]) => n === 'scare')).toHaveLength(1)
   })
 
-  it('waits for the first fix of a real walk and stops at the finish', async () => {
+  it('waits for the first steps of a real walk and stops at the finish', async () => {
     const real = { ...sim(), simulated: false, sim: undefined }
     await render({ quest: real, phase: 'day' })
     await tick(60_000)
     expect(out!.plan!.pausedAt).toBeDefined()
+    // A fix alone (standing at the start) does not start the clock.
     await render({ quest: { ...real, lastFixAt: 1 }, phase: 'day' })
+    expect(out!.plan!.pausedAt).toBeDefined()
+    await render({ quest: { ...real, lastFixAt: 2, odometer: { anchor: origin, totalM: 3 } }, phase: 'day' })
     expect(out!.plan!.pausedAt).toBeUndefined()
-    await render({ quest: { ...real, lastFixAt: 2, finishedAt: 2 }, phase: 'day' })
+    await render({ quest: { ...real, lastFixAt: 3, finishedAt: 3, odometer: { anchor: origin, totalM: 3 } }, phase: 'day' })
     expect(out!.plan).toBeUndefined()
   })
 })
 
+describe('useGhost: the start of a real walk (task N2, G6.8)', () => {
+  const real = (): QuestState => ({ ...sim(), simulated: false, sim: undefined })
+  const walked = (q: QuestState, totalM: number, alongM: number, fix: number): QuestState => ({ ...q, lastFixAt: fix, alongM, odometer: { anchor: origin, totalM } })
+  const place = () => pacerAlongM(out!.plan!, now, 1000)
+
+  it('stays paused while the walker stands, jitter included, however long', async () => {
+    const q = real()
+    await render({ quest: q, phase: 'day' })
+    await tick(30_000)
+    // Fixes keep coming; the odometer ignores the jitter, so it stays under 3 m and the hero's progress wobbles.
+    for (let i = 1; i <= 10; i++) {
+      await render({ quest: walked(q, i % 2 ? 0 : 1.5, i % 3, i), phase: 'day' })
+      await tick(10_000)
+    }
+    expect(out!.plan!.pausedAt).toBeDefined()
+    expect(out!.status).toBe('warmup')
+    expect(place()).toBeLessThanOrEqual(GHOST_LEAD_M + 1e-6)
+  })
+
+  it('starts level with the hero once 3 m are walked, then keeps the pace', async () => {
+    const q = real()
+    await render({ quest: q, phase: 'day' })
+    await tick(40_000)
+    await render({ quest: walked(q, START_WALK_M, 3.5, 5), phase: 'day' })
+    expect(out!.plan!.pausedAt).toBeUndefined()
+    expect(Math.abs(place() - 3.5)).toBeLessThanOrEqual(GHOST_LEAD_M + 1e-6)
+    const start = place()
+    await tick(10_000)
+    expect(place()).toBeCloseTo(start + out!.pace.mps * 10, 3)
+    // The chip counts pacer time: still warming up at 10 s, quiet status after 15 s.
+    expect(out!.status).toBe('warmup')
+  })
+
+  it('does not re-anchor on a later fix (the plan never follows the hero once running)', async () => {
+    const q = real()
+    await render({ quest: walked(q, 3, 3, 1), phase: 'day' })
+    await tick(5_000)
+    const before = place()
+    await render({ quest: walked(q, 9, 20, 2), phase: 'day' })
+    expect(place()).toBeCloseTo(before, 6)
+  })
+})
+
 describe('useGhost: overtaking Wisp (task 94, G10)', () => {
-  /** A hero `aheadM` metres past Wisp's place after `ms` of the quest (Wisp: 6 m + 5 km/h × elapsed). */
-  const heroAt = (ms: number, aheadM: number): QuestState => ({ ...sim(), alongM: 6 + (5 / 3.6) * (ms / 1000) + aheadM })
+  /** A hero `aheadM` metres past Wisp's place after `ms` of the quest (Wisp: 2 m + 5 km/h × elapsed). */
+  const heroAt = (ms: number, aheadM: number): QuestState => ({ ...sim(), alongM: 2 + (5 / 3.6) * (ms / 1000) + aheadM })
 
   it('says "ahead", cheers once on the overtake, and never again', async () => {
     await render({ quest: sim(), phase: 'day' })

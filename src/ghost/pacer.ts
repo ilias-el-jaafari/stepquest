@@ -7,8 +7,10 @@
 export const DEFAULT_PACE_KMH = 5
 export const MIN_PACE_KMH = 3
 export const MAX_PACE_KMH = 7
-/** Wisp's head start on the route, metres: a constant, so it is not hidden under the hero at the start. */
-export const GHOST_LEAD_M = 6
+/** Wisp's head start on the route, metres: a constant, only so it is not hidden under the hero sprite at the start. */
+export const GHOST_LEAD_M = 2
+/** A real walk's pacer clock starts once the odometer (which ignores GPS jitter) has counted this many metres. */
+export const START_WALK_M = 3
 /** The status stays quiet this long after the start (the ghost needs a moment to get ahead). */
 export const WARMUP_MS = 15_000
 /** Status thresholds, metres of gap between the hero and Wisp: "about level" within about 10 m, with hysteresis. */
@@ -80,7 +82,7 @@ export function pacerDistanceM(plan: PacerPlan, now: number): number {
 }
 
 /**
- * Wisp's place on the current route, metres along it: `6 m + pace × elapsed` in the route's frame, not below 0,
+ * Wisp's place on the current route, metres along it: `GHOST_LEAD_M + pace × elapsed` in the route's frame, not below 0,
  * not past the end. A function of the plan and the clock only: it never reads the hero, so Wisp neither waits
  * for the hero nor jumps ahead of it, and stays behind a faster hero (ghost-guide G6.3, task 94).
  */

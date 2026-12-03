@@ -66,7 +66,7 @@ export function overtakeLine(): GhostLine {
 
 /**
  * Cheer now? On the first change to "ahead" in a quest, from any other status (the warm-up included: Wisp
- * starts 6 m ahead, so a hero ahead has passed it). The status has hysteresis, so noise cannot repeat it, and
+ * starts 2 m ahead, so a hero ahead has passed it). The status has hysteresis, so noise cannot repeat it, and
  * `cheered` makes it once per quest.
  */
 export function overtakeCheer(prev: PacerStatus, next: PacerStatus, cheered: boolean): boolean {

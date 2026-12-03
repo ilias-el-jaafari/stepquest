@@ -4,7 +4,7 @@ import { demoGapScript } from '../demo/script.ts'
 import { announceNext } from '../sights/route.ts'
 import type { SightMark } from '../sights/types.ts'
 import { checkpointLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare, advanceLines, enqueueLines, type LineQueue, sightLine, SIGHT_GAP_MS, type GhostLine } from '../ghost/director.ts'
-import { nextPacerStatus, pacerElapsedMs, pacerGapM, paceFor, pausePacer, rebasePacer, resumePacer, startPacer, type Pace, type PacerPlan, type PacerStatus } from '../ghost/pacer.ts'
+import { nextPacerStatus, pacerElapsedMs, pacerGapM, paceFor, pausePacer, rebasePacer, resumePacer, startPacer, START_WALK_M, type Pace, type PacerPlan, type PacerStatus } from '../ghost/pacer.ts'
 import type { Phase } from '../render/daylight.ts'
 import { nowMs } from '../render/env.ts'
 import type { QuestState } from '../quest/quest.ts'
@@ -34,6 +34,14 @@ type Args = {
   heroProbe?: { current: (() => number | undefined) | undefined }
 }
 
+/**
+ * Whether the pacer clock runs: always in a simulated walk and the demo; in a real walk only once the hero has
+ * really walked `START_WALK_M` (the odometer ignores jitter), so Wisp does not walk off while the player stands.
+ */
+function hasStarted(q: QuestState): boolean {
+  return q.simulated || (q.lastFixAt !== undefined && q.odometer.totalM >= START_WALK_M)
+}
+
 /** The pace for a quest: from its stride, and its suggested duration when given. */
 export function questPace(quest: QuestState, durationMin?: number): Pace {
   return paceFor(quest.strideM, { distanceM: quest.route.distanceM, durationMin })
@@ -41,7 +49,7 @@ export function questPace(quest: QuestState, durationMin?: number): Pace {
 
 /**
  * Everything the guide ghost does during a quest: the pacer plan (paused while the page is hidden, before
- * the first fix of a real walk and after the finish), the gap status for the HUD with hysteresis, and the
+ * the first steps of a real walk and after the finish), the gap status for the HUD with hysteresis, and the
  * lines it says (gem comments, the night scare, sights and the overtake cheer; the finish is the summary's). The map draws the ghost from `plan`.
  */
 export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights, heroProbe }: Args) {
@@ -49,8 +57,8 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
   const [plan, setPlan] = useState<PacerPlan>(() => {
     const p = startPacer(nowMs(), questPace(quest, durationMin), { rate, alongM: quest.alongM })
     if (demo) p.gapScript = demoGapScript(rate)
-    // A real walk waits for its first fix; a finished quest has no clock at all.
-    return quest.simulated || quest.lastFixAt !== undefined ? (quest.finishedAt !== undefined ? pausePacer(p, nowMs()) : p) : pausePacer(p, nowMs())
+    // A real walk waits for its first steps; a finished quest has no clock at all.
+    return hasStarted(quest) ? (quest.finishedAt !== undefined ? pausePacer(p, nowMs()) : p) : pausePacer(p, nowMs())
   })
   const planRef = useRef(plan)
   const questRef = useRef(quest)
@@ -60,24 +68,26 @@ export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights
   })
   const update = (fn: (p: PacerPlan) => PacerPlan) => setPlan((p) => fn(p))
 
-  // First fix of a real walk starts the clock.
-  const started = quest.simulated || quest.lastFixAt !== undefined
+  // The first steps of a real walk start the clock, anchored at the hero's progress then (G6.8).
+  const started = hasStarted(quest)
   const finished = quest.finishedAt !== undefined
-  const hidden = useRef(typeof document !== 'undefined' && document.hidden)
-  useEffect(() => {
-    if (finished || !started || hidden.current) update((p) => pausePacer(p, nowMs()))
+  /** True once the real walk's clock has been anchored (always for a walk that starts running). */
+  const begun = useRef(started)
+  /** Shows or hides the clock; the first time it may run in a real walk it is anchored at the hero. */
+  const sync = useCallback(() => {
+    const q = questRef.current
+    if (document.hidden || q.finishedAt !== undefined || !hasStarted(q)) update((p) => pausePacer(p, nowMs()))
+    else if (!begun.current) update(() => startPacer(nowMs(), questPace(q, durationMin), { rate, alongM: q.alongM }))
     else update((p) => resumePacer(p, nowMs()))
-  }, [started, finished])
+    if (!document.hidden && q.finishedAt === undefined && hasStarted(q)) begun.current = true
+  }, [durationMin, rate])
   useEffect(() => {
-    const onVisibility = () => {
-      hidden.current = document.hidden
-      const q = questRef.current
-      if (document.hidden || q.finishedAt !== undefined || (!q.simulated && q.lastFixAt === undefined)) update((p) => pausePacer(p, nowMs()))
-      else update((p) => resumePacer(p, nowMs()))
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [])
+    sync()
+  }, [started, finished, sync])
+  useEffect(() => {
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [sync])
 
   // The rest of the route was recalculated: the ghost keeps its gap to the hero.
   const lastRoute = useRef({ route: quest.route, along: quest.alongM })

@@ -419,7 +419,7 @@ Terms: the **hero** is as in requirement 25. **R_far** is `R_FAR_M`, 10 km. The 
 #### Acceptance Criteria
 
 1. THE SYSTEM SHALL place the hero, while it is on the route, on the route polyline at the progress `RouteWalker` gives (requirement 6g of [quest](../quest/requirements.md)); the camera in follow mode and the sprite SHALL read the same place for the same frame time.
-2. THE SYSTEM SHALL draw Wisp in the overlay (after the route and gems, before the hero) as a blit of a pre-rendered 16×16 canvas at the point `pace × elapsed + 6 m` along the route, mirrored when heading left, with the lantern glow at night. The scene cache, chunk plan and dirty rendering SHALL NOT change; golden frames without a ghost SHALL keep their hashes.
+2. THE SYSTEM SHALL draw Wisp in the overlay (after the route and gems, before the hero) as a blit of a pre-rendered 16×16 canvas at the point `pace × elapsed + 2 m` along the route, mirrored when heading left, with the lantern glow at night. The scene cache, chunk plan and dirty rendering SHALL NOT change; golden frames without a ghost SHALL keep their hashes.
 3. THE SYSTEM SHALL keep requesting frames while the ghost moves (it moves until the finish, also with reduced motion) and only then.
 
 ### Requirement 28 (task 86): Night far-pan stays smooth while cells stream in

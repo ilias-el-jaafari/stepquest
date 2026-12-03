@@ -50,7 +50,7 @@
   - _Requirements: G6.3, G6.6, G9.3, G10.1_
 - [x] 94.3 Root cause fix: Wisp out of `QuestOverlay` (`MapView` `ghost` prop, `MapRenderer.setGhost`, `OverlayLayer.setGhost`); `setQuest` re-aims the glide only on a new fix
   - _Requirements: G9.1, G9.2_
-- [x] 94.4 Pace point `6 m + pace × elapsed` drawn as is; thresholds ±12/±8; chip copy `ghost.pace.*` with `{m}` (EN/ES), `ghost.gap*` removed; `ghost.overtake` line once, deferred behind a showing line
+- [x] 94.4 Pace point `6 m (now 2 m, N2) + pace × elapsed` drawn as is; thresholds ±12/±8; chip copy `ghost.pace.*` with `{m}` (EN/ES), `ghost.gap*` removed; `ghost.overtake` line once, deferred behind a showing line
   - _Requirements: G6.3, G6.5, G6.6, G10_
 - [x] 94.5 The chip's gap is measured from the hero the map shows (`MapRenderer.heroAlongM`, `heroProbe`): with the quest's trailing progress it said "Wisp is 14 m ahead" while both walked together in the simulator
   - _Requirements: G6.5_
@@ -63,3 +63,14 @@
   - _Requirements: G10.4_
 - [x] 95.3 Fix: `enqueueLines` / `advanceLines` in `ghost/director.ts`, used by `useGhost` for every line
   - _Requirements: G10.4_
+
+## Field test on an iPhone: Wisp started with a big lead (task N2)
+
+- [x] N2.1 Root cause (see design "Start of a real walk"): the real-walk clock started at the first GPS fix while the walker still stood; Wisp gained 1.4 m/s of lead, 20 to 40 m after 15 to 30 s; the constant lead of 6 m added to it
+  - _Requirements: G6.8, G6.9_
+- [x] N2.2 Spec: G6.3, G6.4, G6.8, G6.9; `GHOST_LEAD_M` 6 m to 2 m in docs, comments and `steering/visual-style.md`
+- [x] N2.3 Tests: pacer unit and properties (lead exactly 2 m at t = 0; never more than 2 m ahead at the start; plan independent of the hero), `useGhost` real-walk start (paused until 3 m walked, jitter never starts it, level start, pace x 10 s later); simulator and demo unchanged. Updated tests that encoded 6 m: `ui/useGhost.test.tsx` (`heroAt`, first-fix test), `ghost/pacer.property.test.ts` (title), `ghost/director.test.ts` (comment)
+  - _Requirements: G6.8, G6.9_
+- [x] N2.4 Fix: `START_WALK_M`, `GHOST_LEAD_M = 2`; `useGhost` re-anchors the plan at the hero's progress when the odometer reaches 3 m
+  - _Requirements: G6.8, G6.9_
+- [x] N2.5 `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build`

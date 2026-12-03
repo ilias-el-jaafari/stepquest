@@ -4,7 +4,7 @@ import { RouteLine } from '../render/routeWalker.ts'
 import { GHOST_FRAMES, GHOST_BOO, GHOST_HAPPY, GHOST_FLOAT, ghostBob, ghostPhase, ghostSprite } from './art.ts'
 import { spriteIsValid } from '../render/sprites.ts'
 import {
-  ENTER_M, EXIT_M, GHOST_LEAD_M, WARMUP_MS, ghostAlongM, nextPacerStatus, pacerAlongM, pacerDistanceM, pacerElapsedMs, pacerGapM, paceFor, pausePacer, rebasePacer, resumePacer, startPacer, type PacerStatus,
+  ENTER_M, EXIT_M, GHOST_LEAD_M, START_WALK_M, WARMUP_MS, ghostAlongM, nextPacerStatus, pacerAlongM, pacerDistanceM, pacerElapsedMs, pacerGapM, paceFor, pausePacer, rebasePacer, resumePacer, startPacer, type PacerStatus,
 } from './pacer.ts'
 
 const pace = paceFor(0.75)
@@ -136,6 +136,10 @@ describe('ghost placement on the route', () => {
   })
   it('stands a short lead ahead of the start, so it shows next to the hero at once', () => {
     expect(ghostAlongM(startPacer(0, pace), 0, line.totalM)).toBe(GHOST_LEAD_M)
+  })
+  it('keeps the head start at 2 m and the walk start at 3 m (task N2)', () => {
+    expect(GHOST_LEAD_M).toBe(2)
+    expect(START_WALK_M).toBe(3)
   })
 })
 

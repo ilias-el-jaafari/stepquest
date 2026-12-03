@@ -51,7 +51,7 @@ describe('ghost director', () => {
     expect(overtakeCheer('behind', 'ahead', false)).toBe(true)
     expect(overtakeCheer('ahead', 'ahead', false)).toBe(false)
     expect(overtakeCheer('warmup', 'on', false)).toBe(false)
-    // Wisp starts 6 m ahead, so a hero ahead right after the warm-up has passed it too.
+    // Wisp starts 2 m ahead, so a hero ahead right after the warm-up has passed it too.
     expect(overtakeCheer('warmup', 'ahead', false)).toBe(true)
     expect(overtakeCheer('on', 'ahead', true)).toBe(false)
   })
