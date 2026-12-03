@@ -85,6 +85,8 @@ export class OverlayLayer {
   /** The hero's progress along the route (monotonic; constant pace in a simulation). */
   private readonly routed = new RouteWalker()
   private line: RouteLine | undefined
+  /** Shown progress carried over from a previous map for the next `setRoute` of that route. */
+  private resume: { route: RouteShape; alongM: number } | undefined
   private facing: Facing = 'down'
   private placedAt = NaN
   private placedValue: { x: number; y: number; moving: boolean; facing: Facing } | undefined
@@ -98,13 +100,30 @@ export class OverlayLayer {
   }
 
   setRoute(route: RouteShape | undefined): void {
+    // The same route again (a re-render): nothing to redo, and the hero keeps its shown progress (6a.4 d).
+    if (route === this.route && route !== undefined) return
+    const resume = this.resume
+    this.resume = undefined
     this.route = route
     const cells = route ? routeCells(route.points.map((p) => this.grid.toTileXY(p)), cumulativeDistances(route.points)) : []
     this.trail.setLine(smoothPolyline(cells))
     const total = route ? (cumulativeDistances(route.points).at(-1) ?? 0) : 0
     this.line = route && route.points.length > 1 ? new RouteLine(route.points.map((p) => this.grid.toTileXY(p)), total) : undefined
     this.routed.setLine(this.line)
+    // A rebuilt map shows the same route: the hero starts where the old map showed it, not back at the fix.
+    if (resume && resume.route === route) this.routed.resumeAt(resume.alongM)
     this.placedAt = NaN
+  }
+
+  /** The hero's shown progress on the current route, to hand to a rebuilt map (`resumeHero`); undefined off the line or outside a quest. */
+  heroCarry(now: number): { route: RouteShape; alongM: number } | undefined {
+    const alongM = this.heroAlongM(now)
+    return this.route && alongM !== undefined ? { route: this.route, alongM } : undefined
+  }
+
+  /** Before `setRoute` on a new layer: if that route is `carry.route`, the hero resumes at `carry.alongM` (requirement 6a.4 d). */
+  resumeHero(carry: { route: RouteShape; alongM: number } | undefined): void {
+    this.resume = carry
   }
 
   /** Streets on the user's avoid list, drawn as hazard tape under the route. */
@@ -163,6 +182,8 @@ export class OverlayLayer {
     if (sameFix) {
       this.quest = quest
       this.routed.setSim(quest.simMps)
+      // A walker that has not started on this line yet (a new route set in between) starts on this fix.
+      if (quest.player && this.routed.shownM === undefined) this.routed.observe(quest.alongM, nowMs())
       this.placedAt = NaN
       return
     }

@@ -113,7 +113,7 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
     const stop = map.subscribeFrame(() => setFrame((f) => f + 1))
     return () => void stop()
   }, [map])
-  const carry = useRef<{ map: TileGrid | MapSource; at: LatLon; zoom: number } | undefined>(undefined)
+  const carry = useRef<{ map: TileGrid | MapSource; at: LatLon; zoom: number; hero: ReturnType<MapRenderer['heroCarry']> } | undefined>(undefined)
 
   useEffect(() => {
     onTapRef.current = onTap
@@ -132,7 +132,11 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
     rendererRef.current = renderer
     renderer.setReach(roamRef.current, PAN_REACH_M)
     const kept = carry.current
-    if (kept && kept.map === map) renderer.centerOn(kept.at, kept.zoom)
+    if (kept && kept.map === map) {
+      renderer.centerOn(kept.at, kept.zoom)
+      // The hero goes on from where the old renderer showed it (map-rendering 6a.4 d), not back at the last fix.
+      renderer.resumeHero(kept.hero)
+    }
     carry.current = undefined
     renderer.onViewChange((box, centre, zoom) => onViewBoxRef.current?.(box, centre, zoom))
     // `?time=19:45` previews the lighting at that local time (screenshots, demo video).
@@ -150,7 +154,7 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
       view: (c) => onViewRef.current?.(c),
     }))
     return () => {
-      carry.current = { map, at: renderer.screenToLatLon(renderer.cssWidth / 2, renderer.cssHeight / 2), zoom: renderer.zoom }
+      carry.current = { map, at: renderer.screenToLatLon(renderer.cssWidth / 2, renderer.cssHeight / 2), zoom: renderer.zoom, hero: renderer.heroCarry(nowMs()) }
       observer?.disconnect()
       detach()
       renderer.dispose()

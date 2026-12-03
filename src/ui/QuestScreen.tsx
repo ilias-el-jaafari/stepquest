@@ -16,7 +16,7 @@ import { DEMO_FINISH_CLOSE_MS, DEMO_NEXT_LINE_MS, DEMO_QUEST_ID, demoCameraBlend
 import { prefersReducedMotion } from '../render/env.ts'
 import { atLocalMinutes, lightingAt, parseTimeParam } from '../render/daylight.ts'
 import { forceDayOn, forcedDaylightMs, subscribeForceDay } from '../render/forceDay.ts'
-import { DEFAULT_SIM } from '../quest/simulate.ts'
+import { questOverlay } from './questOverlay.ts'
 import { GhostHud } from './GhostHud.tsx'
 import { NextDirection } from './NextDirection.tsx'
 import { useGhost } from './useGhost.ts'
@@ -142,7 +142,6 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   const stats = questStats(quest, clock)
   const next = nextCheckpoint(quest)
   const player = quest.player
-  const simMps = quest.simulated ? (DEFAULT_SIM.speedKmh / 3.6) * (quest.sim?.timeScale ?? 1) : undefined
   const markers = EMPTY_MARKERS
   const stopFollowing = useCallback(() => setFollow(false), [])
   const startFollowing = useCallback(() => setFollow(true), [])
@@ -168,17 +167,11 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   const ghost = useGhost({ quest, sights, pickup, phase, seed: seedOf(quest.id), demo: quest.id === DEMO_QUEST_ID, heroProbe })
   const ghostPlan = ghost.plan
   const ghostPose = ghost.say?.pose ?? 'float'
+  // The memo keys are the fields `questOverlay` reads, so a re-render that changes none of them hands the map the same object.
   const overlay = useMemo(
-    () => ({
-      player: quest.player,
-      accuracyM: quest.simulated ? undefined : quest.accuracy,
-      collected: quest.collected,
-      alongM: quest.alongM,
-      walkedBefore: quest.walkedBefore,
-      simMps,
-      offRoute: quest.offRoute,
-    }),
-    [quest.player, quest.accuracy, quest.collected, quest.alongM, quest.simulated, quest.walkedBefore, quest.offRoute, simMps],
+    () => questOverlay(quest),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- keyed on the fields questOverlay reads, not on the whole quest
+    [quest.player, quest.accuracy, quest.collected, quest.alongM, quest.simulated, quest.sim?.timeScale, quest.walkedBefore, quest.offRoute],
   )
   // Wisp goes to the map on its own: its pose or clock never reaches the hero (ghost-guide G9).
   const ghostOverlay = useMemo(() => (ghostPlan ? { plan: ghostPlan, pose: ghostPose } : undefined), [ghostPlan, ghostPose])

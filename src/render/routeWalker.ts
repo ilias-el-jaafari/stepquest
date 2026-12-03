@@ -125,6 +125,8 @@ export class RouteWalker {
   private started = false
   private lastNow = -Infinity
   private movedAt = -Infinity
+  /** Progress a previous walker showed on this same line; the first fix starts there, not behind it. */
+  private resumeM: number | undefined
 
   /** A new route (or none): progress starts again from the next fix. */
   setLine(line: RouteLine | undefined): void {
@@ -134,6 +136,16 @@ export class RouteWalker {
     this.obsMax = 0
     this.lastNow = -Infinity
     this.movedAt = -Infinity
+    this.resumeM = undefined
+  }
+
+  /**
+   * The same route was shown by another walker (the map was rebuilt on a moved frame) up to `alongM`:
+   * the first fix places the hero there instead of back at the fix, so the shown progress never goes back
+   * (map-rendering 6a.4 d). Ignored once the walker has started.
+   */
+  resumeAt(alongM: number): void {
+    if (!this.started && Number.isFinite(alongM)) this.resumeM = alongM
   }
 
   /** Real metres per second of the simulated hero, or undefined for a real GPS walk. */
@@ -158,7 +170,8 @@ export class RouteWalker {
     this.obsMax = Math.max(this.obsMax, a)
     if (!this.started) {
       this.started = true
-      this.s = a
+      this.s = this.resumeM !== undefined ? Math.max(a, Math.min(line.totalM, this.resumeM)) : a
+      this.resumeM = undefined
       this.lastNow = now
     }
   }

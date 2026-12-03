@@ -1072,3 +1072,41 @@ Field test (live iPhone, "Simular paseo (demo)" ×1, forced day): 3 to 5 footpri
 
 Golden frames updated on purpose: "night with lamps, windows, walker, bubble and a pickup, at 2x density" (frame 1) and "far zoom town map with route, avoided street and walker" (frame 1). Both draw a quest with `alongM: 40` and `offRoute: true`, so the first 40 m of footprints, drawn darker before, are now erased. The signed end distances change no pixel on their own (a print's distance is only read by the cutoff). Every other golden keeps its hash.
 
+## Footprints stay erased after a pickup (requirement 6a.4 d, task M3)
+
+### What was reported
+
+Field test (iPhone, simulated walk ×1, after commit 2577dc4): the trail was erased under the hero until gem 1; from about 5 s after the pickup (when "You found gem 1 of 2!" closed) a full red trail stayed behind the hero to the flag.
+
+### What was checked
+
+Every path from a pickup to the trail cutoff was driven in tests, with the cutoff, the shown progress and every footprint blit recorded per frame:
+
+- `OverlayLayer` fed by the real `QuestSession` (`applyFix`), on a straight route, a Z route with the gems at the corners and planned demo routes (loop and A → B, 3,000 to 10,000 steps), simulated and real GPS.
+- The whole screen: `useQuestRunner` with the real simulated source (×1, 5 m noise and glitches, the Bag default) or a mocked `watchPosition`, `QuestScreen` with its pickup dialogue, Wisp and the HUD, and the real `MapView` and `MapRenderer` on rAF frames (scene painting stubbed), plus reroutes from `planReroute`, a speed change and a moved frame.
+
+Hypotheses against the code:
+
+- (a) A pickup does not change the route object, `walkedBefore` or the frame of `alongM` (`collectCheckpoints` only raises `collected`), and starts no reroute. `setRoute` runs only when the `route` prop changes (a reroute) or on a new renderer.
+- (b) A print's distance matches where it is drawn within about one tile on every planned route, except the diagonal corner cut (a print there is nearer the leg before it; the new test skips prints within 2 tiles of a corner).
+- (c) The same-fix early return keeps a started walker as it is, which is right. It skipped `observe` for a walker that had not started, which only happens after a `setRoute` with no new fix; that now starts it.
+- (d) `heroAlongM` is undefined only for a real-GPS hero drawn off the line (by design, 6a.4 b); a simulated hero, finished or not, keeps it.
+
+In all of these runs the cutoff equalled the sprite's progress in every frame, before and after each gem. The pickup itself did not reproduce the report. One reset of the shown progress was found in the app: **a rebuilt renderer**. On a live map the view leaving the frame rebuilds the renderer (requirement 20.17); the new `OverlayLayer` started its `RouteWalker` at the last fix, so the hero jumped back by its lead (up to `SIM_LEAD_BASE_M` + 1.5 s of walking in a simulation, `REAL_LEAD_M` with GPS; 15.4 m in the test at 5 m/s) and the prints of that stretch were drawn again. A rebuild can fall anywhere in a walk, including just after a pickup.
+
+### Decision
+
+- `MapView` keeps the old renderer's `heroCarry(now)` (route and shown progress) with the camera it already carries; the new renderer gets `resumeHero` before its first `setRoute`. `OverlayLayer.setRoute` passes it to `RouteWalker.resumeAt` only when the route is the same object, and the first fix starts the walker at `max(fix, carried)`. A new route (a reroute) never inherits it.
+- `OverlayLayer.setRoute` with the route it already has does nothing, so the walker never restarts for a re-set of the same route.
+- `questOverlay(quest)` (`src/ui/questOverlay.ts`) builds the map's quest fields; `QuestScreen` and the tests use the same function, so the tests feed the overlay exactly what the app does after a pickup.
+
+### Alternatives rejected
+
+- *Keep the walker in `MapView` across renderers*: the walker works in the old grid's tile units; carrying metres along the route is frame-independent.
+- *Erase prints near the sprite after a pickup*: the cutoff already follows the sprite; a radius would also erase prints ahead at a hairpin (see M2).
+
+### Tests
+
+`src/render/trailAcrossPickup.test.ts` walks the Z route (300 m per leg, gem 1 and gem 2 at the corners, the flag at the end) through `QuestSession` and `questOverlay`, a frame every 250 ms, the pickup dialogue's re-renders and a re-render every 300 ms, simulated (5 m/s) and real GPS (1.6 m/s with the glide). On every leg to the flag the drawn print furthest behind the sprite, measured on the route geometry, is within `ERASE_TOLERANCE_PX` + 1, the sprite leads the last fix by more than 0.5 m, and the shown progress never goes back. It fails with the cutoff at the last fix (63 px simulated, 11 px GPS) and with a walker reset at each pickup. A third case rebuilds the overlay halfway along leg 2 and fails on the previous code (the hero went back 15.4 m); a fourth checks that a carry applies to the same route only and that setting the same route again keeps the hero. `MapView.test.tsx` checks that a moved frame hands the progress over before the route. No golden frame changes.
+
+Not changed: walked stretches of an earlier route (`walkedBefore`) stay drawn darker and faded (6a.4 b). In a noisy simulation the heading rule can still trigger a reroute, after which the simulator keeps walking the old track; that is quest behaviour, outside this task.

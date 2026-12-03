@@ -322,3 +322,14 @@ Verification (task M1.4): ES 390×844 @2x in `shots/M1-station-{before,after}-es
   - [x] M2.4 Goldens on purpose (2 frames with a walked stretch, see design), `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build`
     - _Requirements: all_
 
+## Footprints stay erased after a pickup (task M3, requirement 6a.4 d)
+
+- [x] M3 The trail stays erased at the shown hero on every leg
+  - [x] M3.1 Spec first: requirement 6a.4 d, design "Footprints stay erased after a pickup"
+    - _Requirements: 6a.4 d_
+  - [x] M3.2 Tests: `trailAcrossPickup.test.ts` (a walk through `QuestSession` and `questOverlay` across both gems to the flag, simulated and real GPS, prints against the sprite on the route geometry; a map rebuilt mid-leg; the same route set again), `MapView.test.tsx` (the progress is handed over on a moved frame before the route)
+    - _Requirements: 6a.4 d_
+  - [x] M3.3 `RouteWalker.resumeAt`; `OverlayLayer.setRoute` keeps the walker for the same route, `heroCarry` / `resumeHero`; the same-fix path starts a walker that has not started; `MapView` carries the progress across a rebuild; `questOverlay` shared by `QuestScreen` and the tests
+    - _Requirements: 6a.4 d_
+  - [x] M3.4 `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build` (no golden changes)
+    - _Requirements: all_

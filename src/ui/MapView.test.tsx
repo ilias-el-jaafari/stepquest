@@ -288,4 +288,31 @@ describe('the frame follows the view (requirement 20.17)', () => {
     expect(centerOn).toHaveBeenCalledTimes(1)
     expect(setQuest).toHaveBeenCalledWith(quest)
   })
+
+  it('hands the hero\'s shown progress to the new renderer before the route is set again (map-rendering 6a.4 d)', async () => {
+    const { LiveWorld } = await import('../world/liveWorld.ts')
+    const { makeRecord } = await import('../world/testing.ts')
+    const lw = new LiveWorld({ i: 3949, j: -40 }, [makeRecord({ i: 3949, j: -40 }, [])])
+    const route = { points: [start, walker], checkpoints: [{ index: 1, point: walker, distanceM: 900, isFinish: true }] }
+    const carried = { route, alongM: 123 }
+    vi.spyOn(MapRenderer.prototype, 'heroCarry').mockReturnValue(carried)
+    const calls: string[] = []
+    vi.spyOn(MapRenderer.prototype, 'resumeHero').mockImplementation((c) => void calls.push(c === carried ? 'resume' : 'resume?'))
+    const setRoute = MapRenderer.prototype.setRoute
+    vi.spyOn(MapRenderer.prototype, 'setRoute').mockImplementation(function (this: MapRenderer, r) {
+      calls.push('route')
+      return setRoute.call(this, r)
+    })
+    const quest = { player: walker, accuracyM: undefined, collected: 1, alongM: 110, simMps: 1.4 }
+    await act(async () =>
+      root.render(
+        <I18nProvider>
+          <MapView map={lw} route={route} markers={{}} focus={[start]} focusKey="f" onTap={() => {}} home={start} quest={quest} />
+        </I18nProvider>,
+      ),
+    )
+    calls.length = 0
+    await act(async () => lw.recentre({ i: 3955, j: -46 }))
+    expect(calls).toEqual(['resume', 'route'])
+  })
 })

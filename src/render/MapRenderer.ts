@@ -296,6 +296,16 @@ export class MapRenderer {
     return this.overlay.heroAlongM(now)
   }
 
+  /** The hero's shown progress and its route, for the renderer that replaces this one on a moved frame. */
+  heroCarry(now: number): ReturnType<OverlayLayer['heroCarry']> {
+    return this.overlay.heroCarry(now)
+  }
+
+  /** Call before `setRoute`: the hero resumes at the progress a previous renderer showed on that route (6a.4 d). */
+  resumeHero(carry: ReturnType<OverlayLayer['heroCarry']>): void {
+    this.overlay.resumeHero(carry)
+  }
+
   /** The hero's and Wisp's sprite boxes as drawn in the last frame (device px). */
   spriteBoxes(): ReturnType<OverlayLayer['boxes']> {
     return this.overlay.boxes()
