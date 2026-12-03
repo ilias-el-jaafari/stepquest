@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { offLine, pathLength, polyline, routeOf, simulateWalk } from './cornerTurn.testutil.ts'
 
-// Task 93 (demo-mode D9): over random polylines with sharp turns the walker stays on the line and walks all of it.
+// Task 93: over random polylines with sharp turns the walker stays on the line and walks all of it.
 const sharpRoute = fc
   .record({
     start: fc.integer({ min: 0, max: 359 }),

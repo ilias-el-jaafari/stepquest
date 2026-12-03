@@ -12,8 +12,6 @@ import type { BBox, LatLon } from '../geo/geo.ts'
 import type { MapSource } from '../render/mapSource.ts'
 import type { MapLoad } from '../world/streamer.ts'
 import type { TileGrid } from '../tiles/grid.ts'
-import { DEMO_FINISH_CLOSE_MS, DEMO_NEXT_LINE_MS, DEMO_QUEST_ID, demoCameraBlend, demoClockAt, demoProgress } from '../demo/script.ts'
-import { prefersReducedMotion } from '../render/env.ts'
 import { atLocalMinutes, lightingAt, parseTimeParam } from '../render/daylight.ts'
 import { questOverlay } from './questOverlay.ts'
 import { GhostHud } from './GhostHud.tsx'
@@ -51,28 +49,12 @@ type Props = {
   walker: Sprite
   onEnd: () => void
   onUseSim: () => void
-  /** The self-playing run: day cycle and camera follow the walk, dialogues close by themselves. */
-  demo?: boolean
 }
 
 /** Words of the "end this quest?" question. */
 const END_CONFIRM = { message: 'quest.endConfirm', yes: 'quest.endYes', no: 'quest.endNo' } as const
 const EMPTY_MARKERS = {}
 const ignoreTap = () => {}
-
-function boundsOf(points: readonly LatLon[]): BBox {
-  let south = Infinity
-  let north = -Infinity
-  let west = Infinity
-  let east = -Infinity
-  for (const p of points) {
-    south = Math.min(south, p.lat)
-    north = Math.max(north, p.lat)
-    west = Math.min(west, p.lon)
-    east = Math.max(east, p.lon)
-  }
-  return { south, west, north, east }
-}
 
 /** A small stable number from the quest id (the seed of the celebration). */
 function seedOf(id: string): number {
@@ -84,7 +66,7 @@ function seedOf(id: string): number {
 /** The HUD sits 10 px above the screen edge; the stack's own bottom margin is 8 px, plus a little air. */
 const HUD_GAP = 6
 
-export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, error, wakeActive, resumed, walker, onEnd, onUseSim, demo = false, sights }: Props) {
+export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, error, wakeActive, resumed, walker, onEnd, onUseSim, sights }: Props) {
   const { t, locale } = useI18n()
   const { engine, status, settings: sound, phrase } = useAudio()
   const [now, setNow] = useState(() => Date.now())
@@ -140,25 +122,15 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   const markers = EMPTY_MARKERS
   const stopFollowing = useCallback(() => setFollow(false), [])
   const startFollowing = useCallback(() => setFollow(true), [])
-  // Demo run: the clock and the camera follow how far along the route the walker is; a tap hands the camera back.
-  const [autoCamera, setAutoCamera] = useState(() => demo && !prefersReducedMotion())
-  // The "tap for sound" button is the one tap that keeps the camera going (the demo starts with sound waiting for a tap).
-  const stopAutoCamera = useCallback((e: { target: EventTarget | null }) => {
-    if (!(e.target instanceof Element && e.target.closest('.sound-resume'))) setAutoCamera(false)
-  }, [])
-  const routeBounds = useMemo(() => (demo ? boundsOf(quest.route.points) : undefined), [demo, quest.route.points])
-  const progress = demoProgress(quest.alongM, trackFor(quest.route).total, quest.finishedAt !== undefined)
-  const clockAt = demo ? demoClockAt(progress) : undefined
-  const blend = demoCameraBlend(progress)
-  // The light of the quest's clock: the demo's day cycle, `?time=` or the real time. From dusk the ghost plays its night scare.
+  // The light of the quest's clock: `?time=` or the real time. From dusk the ghost plays its night scare.
   const timeParam = typeof location === 'undefined' ? undefined : parseTimeParam(location.search)
-  const lightMs = clockAt ?? (timeParam === undefined ? now : atLocalMinutes(now, timeParam))
+  const lightMs = timeParam === undefined ? now : atLocalMinutes(now, timeParam)
   const phase = player ? lightingAt(lightMs, player).phase : 'day'
   // Places the hero has walked past (all of them once the flag is reached).
   const discovered = useMemo(() => (sights ? (quest.finishedAt !== undefined ? sights : passedSights(sights, quest.alongM)) : []), [sights, quest.alongM, quest.finishedAt])
   // The map fills this with a reader of the hero's shown progress, so Wisp's gap matches the picture.
   const heroProbe = useRef<(() => number | undefined) | undefined>(undefined)
-  const ghost = useGhost({ quest, sights, pickup, phase, seed: seedOf(quest.id), demo: quest.id === DEMO_QUEST_ID, heroProbe })
+  const ghost = useGhost({ quest, sights, pickup, phase, seed: seedOf(quest.id), heroProbe })
   const ghostPlan = ghost.plan
   const ghostPose = ghost.say?.pose ?? 'float'
   // The memo keys are the fields `questOverlay` reads, so a re-render that changes none of them hands the map the same object.
@@ -169,7 +141,6 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   )
   // Wisp goes to the map on its own: its pose or clock never reaches the hero (ghost-guide G9).
   const ghostOverlay = useMemo(() => (ghostPlan ? { plan: ghostPlan, pose: ghostPose } : undefined), [ghostPlan, ghostPose])
-  const shot = useMemo(() => (autoCamera && routeBounds && quest.finishedAt === undefined ? { blend, bounds: routeBounds } : undefined), [autoCamera, routeBounds, blend, quest.finishedAt])
   // Frame the walker once when the quest screen opens (the parent keys this component by quest id).
   const [focus] = useState(() => (player ? [player] : []))
 
@@ -201,11 +172,8 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   // iOS suspends audio after calls, Siri or a locked screen; a tap brings it back.
   const soundPaused = quest.finishedAt === undefined && !sound.muted && engine.supported && status !== 'running' && status !== 'closed'
 
-  // The demo run (?demo=1) is a recording: it shows no "Simulation ×N" badge. A real quest on the simulator keeps it.
   const gps = quest.simulated
-    ? demo
-      ? ''
-      : t('quest.simBadge', { x: quest.sim?.timeScale ?? 1 })
+    ? t('quest.simBadge', { x: quest.sim?.timeScale ?? 1 })
     : quest.lastFixAt === undefined
       ? t('quest.waiting')
       : t('quest.gps', { m: Math.round(quest.accuracy ?? 0) })
@@ -218,7 +186,6 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
       kind: 'finish',
       lines: [t('dlg.finish1'), t('dlg.finish2', { steps: formatNumber(stats.steps, locale), km: formatDistance(stats.walkedM, locale) })],
       onDone: closeFinish,
-      autoCloseMs: demo ? DEMO_FINISH_CLOSE_MS : undefined,
     }
   } else if (!finished && pickupShown) {
     const left = pickupShown.total - pickupShown.index
@@ -254,7 +221,7 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
       <div className="console">
         <div className="console-bezel">
           <span className="console-led" aria-hidden="true" />
-          <div className="console-screen" data-testid="console-screen" onPointerDownCapture={demo ? stopAutoCamera : undefined}>
+          <div className="console-screen" data-testid="console-screen">
             <div className="quest-map">
               <MapView
                 map={map}
@@ -278,8 +245,6 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
                 onUserPan={stopFollowing}
                 onLocate={startFollowing}
                 bottomReserve={hudHeight + HUD_GAP}
-                clockAt={clockAt}
-                shot={shot}
               />
             </div>
 
@@ -332,7 +297,7 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
 
             {dialogue && (
               <div className="dialog-wrap" style={{ ['--hud-h' as string]: `${hudHeight}px` }}>
-                <DialogueBox key={dialogue.key} kind={dialogue.kind} lines={dialogue.lines} onDone={dialogue.onDone} autoCloseMs={dialogue.autoCloseMs} autoNextMs={demo ? DEMO_NEXT_LINE_MS : undefined} />
+                <DialogueBox key={dialogue.key} kind={dialogue.kind} lines={dialogue.lines} onDone={dialogue.onDone} autoCloseMs={dialogue.autoCloseMs} />
               </div>
             )}
 

@@ -189,7 +189,7 @@ Decision (Ilias): "choosing a start point makes no sense because the walk always
 #### Acceptance Criteria
 
 1. THE SYSTEM SHALL use the player's current location as the start of every plan, and SHALL NOT offer any control that places or moves the start (no "Start" chip, no map tap in Loop mode that moves it, no typed coordinates, no "Load this area" from the view centre).
-2. WHEN the app runs on the bundled demo map (the default before a location is found, `?demo=1`, "Back to demo area"), THE SYSTEM SHALL use the demo start of that map.
+2. WHEN the app runs on the bundled demo map (the default before a location is found, "Back to demo area"), THE SYSTEM SHALL use the demo start of that map.
 3. WHEN the location is denied, unsupported, insecure or not available, THE SYSTEM SHALL say so in Wisp's voice with the way out (turn location on, or play the demo), SHALL show a "Demo" button when the map on screen is not the demo, and SHALL NOT let the player pick a start instead.
 4. WHEN the mode is A → B, THE SYSTEM SHALL show a destination field "¿A dónde quieres ir?" / "Where do you want to go?" in place of the Start/Finish chips. Tapping the map still sets the finish exactly as before (map-rendering 25.7, 26.7, 26.8).
 5. THE SYSTEM SHALL start a search only after 3 characters (trimmed) and 300 ms without typing, SHALL keep at most one search request in flight (a newer query aborts the older one with `AbortController`), SHALL never show the answer of an older query than the latest one typed, and SHALL keep the last 20 answers in memory so a repeated query sends nothing.
@@ -199,7 +199,7 @@ Decision (Ilias): "choosing a start point makes no sense because the walk always
 9. WHEN the search is offline, fails, or finds nothing (or nothing within range), THE SYSTEM SHALL say so in Wisp's voice with the way out ("tap the map" / "toca el mapa"); the planner SHALL stay usable.
 10. THE SYSTEM SHALL show "Búsqueda: Photon · © OpenStreetMap" / "Search: Photon · © OpenStreetMap" wherever results are listed.
 11. THE SYSTEM SHALL keep every other routing rule unchanged: the far-finish corridor (14), the tolerance curve and always-plan (15), "Use N steps", the safety and night weights, and Loop mode.
-12. THE SYSTEM SHALL send no search request while offline or on the demo run, never from a test (a mocked `fetch`), and SHALL leave search answers out of the service worker's cache (it already ignores every cross-origin request).
+12. THE SYSTEM SHALL send no search request while offline, never from a test (a mocked `fetch`), and SHALL leave search answers out of the service worker's cache (it already ignores every cross-origin request).
 13. THE SYSTEM SHALL treat the cell of the start or the finish as loaded only when it has a walking record, or a record of another source with a street within `MAX_SNAP_M` (`walkCovered`); otherwise `ensureWalk` loads walking records for it before planning. Root cause (field test, a finish found by name 0.3 km from the start): the finish cell held a partial Overpass record, `hasGraph` was true, no tiles were loaded and the nearest street was 244 m away, so the plan answered "no street".
 14. THE SYSTEM SHALL cover 1 to 13 with tests: debounce, minimum length, stale answers (fast-check with random answer orders), the distance filter, label formatting, error and offline copy, a chosen suggestion plans, no start-picking control on screen, the location-denied message, and English / Spanish parity.
 

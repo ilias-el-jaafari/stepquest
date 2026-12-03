@@ -6,7 +6,6 @@ import { drawLoading } from './loading.ts'
 import { questMinZoom } from '../world/window.ts'
 import { isMapSource, staticSource, type MapSource } from './mapSource.ts'
 import { ChunkLayer } from './chunkLayer.ts'
-import { shotAt } from '../demo/camera.ts'
 import type { Lighting } from './daylight.ts'
 import { OverlayLayer, type GhostOverlay, type Markers, type QuestOverlay, type RouteShape } from './overlayLayer.ts'
 import { LightingLayer } from './lightingLayer.ts'
@@ -53,9 +52,6 @@ type Scene = {
   light: Lighting
 }
 
-/** What the demo camera is asked for (see `autoShot`). */
-type Shot = { bounds: BBox; blend: number; closeZoom: number }
-
 /**
  * The map renderer: a thin facade that owns the canvas and wires the layers of one frame, in order:
  * ground, terrain chunks (or the far-zoom town map), water, tracks, sky tint and night light, then
@@ -90,7 +86,6 @@ export class MapRenderer {
   private sceneDirty = true
   /** Camera follows the displayed walker every frame (set by `follow`, cleared by `stopFollow` and by a pan). */
   private following = false
-  private shot: Shot | undefined
   /** The level-of-detail layer around the hero (requirement 25), or none (tests, the bundled demo). */
   private lod: LodLayer | undefined
   private stopLod: (() => void) | undefined
@@ -353,46 +348,10 @@ export class MapRenderer {
     this.following = false
   }
 
-  /** Hand the camera back from the demo run. */
-  clearShot(): void {
-    this.shot = undefined
-  }
-
-  /** True while the camera follows the walker or the demo camera runs. */
-  get cameraLocked(): boolean {
-    return this.following || this.shot !== undefined
-  }
-
   centerOn(p: LatLon, zoom?: number): void {
     const t = this.grid.toTileXY(p)
     this.camera.centerOn(t.x, t.y, zoom)
     this.requestRender()
-  }
-
-  /** The demo camera: `blend` 0 is close on the player, 1 shows the whole `bounds` (never below the quest floor). */
-  autoShot(player: LatLon, bounds: BBox, blend: number, closeZoom: number): void {
-    this.shot = { bounds, blend, closeZoom }
-    this.applyShot(this.grid.toTileXY(player))
-    this.requestRender()
-  }
-
-  private applyShot(player: Pt): void {
-    const s = this.shot
-    if (!s) return
-    const { bounds, blend, closeZoom } = s
-    this.syncSize()
-    this.applyFloor()
-    const a = this.grid.toTileXY({ lat: bounds.south, lon: bounds.west })
-    const b = this.grid.toTileXY({ lat: bounds.north, lon: bounds.east })
-    const shot = shotAt({
-      blend,
-      player,
-      bounds: { minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minY: Math.min(a.y, b.y), maxY: Math.max(a.y, b.y) },
-      viewport: { w: this.cssWidth, h: this.cssHeight },
-      closeZoom,
-      minZoom: this.camera.minZoom,
-    })
-    this.camera.centerOn(shot.x, shot.y, Math.max(shot.zoom, this.camera.minZoom))
   }
 
   /** Fit a set of points on screen, choosing the largest zoom level that fits. */
@@ -420,7 +379,6 @@ export class MapRenderer {
   panBy(dxCss: number, dyCss: number): void {
     // A drag takes the camera back from the walker (the screen above also turns follow off).
     this.following = false
-    this.shot = undefined
     this.syncSize()
     this.camera.panBy(dxCss, dyCss)
     this.requestRender()
@@ -471,13 +429,6 @@ export class MapRenderer {
   /** Preview a time of day for the lighting only (minutes after local midnight), or undefined for real time. */
   setClockOverride(minutes: number | undefined): void {
     this.lightingLayer.setClockOverride(minutes)
-    this.sceneDirty = true
-    this.requestRender()
-  }
-
-  /** Light the map as at this moment (epoch ms; the demo run's dusk), or undefined for the usual clock. */
-  setClockAt(ms: number | undefined): void {
-    this.lightingLayer.setClockAt(ms)
     this.sceneDirty = true
     this.requestRender()
   }
@@ -544,8 +495,7 @@ export class MapRenderer {
     const now = nowMs()
     const cam = this.camera
     const shown = this.overlay.walkerTile(now)
-    if (shown && this.shot) this.applyShot(shown)
-    else if (shown && this.following) cam.centerOn(shown.x, shown.y)
+    if (shown && this.following) cam.centerOn(shown.x, shown.y)
 
     const { w, h } = b
     const scale = cam.zoom * b.dpr // device px per tile

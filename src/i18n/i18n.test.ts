@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { LOCALE_STORAGE_KEY } from '../config/brand.ts'
 import { en, type MessageKey } from './en.ts'
 import { es } from './es.ts'
-import { detectLocale, interpolate, readStoredLocale } from './locale.ts'
+import { detectLocale, interpolate, parseLangParam, readStoredLocale } from './locale.ts'
 
 describe('dictionaries', () => {
   it('has the same keys in English and Spanish', () => {
@@ -55,6 +55,16 @@ describe('interpolate with decimal strings', () => {
     expect(interpolate(tpl, { v: '1' }, 'es')).toBe('1 metro')
     expect(interpolate('{v} {v|meter|meters}', { v: '1,000' }, 'en')).toBe('1,000 meters')
     expect(interpolate('{v} {v|meter|meters}', { v: '0.01' }, 'en')).toBe('0.01 meters')
+  })
+})
+
+describe('parseLangParam', () => {
+  it('reads ?lang=es and ?lang=en on its own, and nothing else', () => {
+    expect(parseLangParam('?lang=es')).toBe('es')
+    expect(parseLangParam('?time=19:45&lang=EN')).toBe('en')
+    expect(parseLangParam('?lang=fr')).toBeUndefined()
+    expect(parseLangParam('?time=19:45')).toBeUndefined()
+    expect(parseLangParam('')).toBeUndefined()
   })
 })
 

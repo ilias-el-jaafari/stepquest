@@ -14,10 +14,9 @@ import { placeCheckpoints } from '../routing/checkpoints.ts'
 import { useQuestRunner } from './useQuestRunner.ts'
 
 /**
- * The self-playing demo (`?demo=1`) walks a simulated quest through the normal runner,
- * so its sound is the normal path: nothing starts before the first tap, then the loop plays
- * and the jingles fire at the gems and the finish. Here the same path runs with a fake AudioContext
- * (the demo's simulator and this test both feed GPS fixes to the same runner).
+ * A quest that begins without a tap (after a reload) has no gesture yet: nothing starts before the first tap,
+ * then the loop plays and the jingles fire at the gems and the finish. Here that path runs with a fake
+ * AudioContext and GPS fixes fed to the runner.
  */
 
 declare global {
@@ -81,11 +80,11 @@ afterEach(async () => {
   setAudioEngineForTests(undefined)
 })
 
-describe('demo mode sound', () => {
+describe('quest sound without a first gesture', () => {
   it('starts silent, plays after the first tap, fires a jingle for each gem, the last gem and the finish, and stops the loop at the end', async () => {
     const sfx = vi.spyOn(engine, 'playSfx')
-    const q = createQuest(route, { strideM: 0.75, area: { kind: 'demo' }, simulated: false, now: 1, id: 'demo-audio' })
-    // The demo begins without a tap (autoplay rules): no AudioContext yet.
+    const q = createQuest(route, { strideM: 0.75, area: { kind: 'demo' }, simulated: false, now: 1, id: 'audio' })
+    // A resumed quest begins without a tap (autoplay rules): no AudioContext yet.
     await act(async () => api!.begin(q, false, false))
     expect(FakeContext.instances).toHaveLength(0)
     expect(engine.getSnapshot().music).toBe('paused')
@@ -122,7 +121,7 @@ describe('demo mode sound', () => {
     page = fakeWindow()
     engine = new AudioEngine({ ...DEFAULT_AUDIO, muted: true }, page.win)
     setAudioEngineForTests(engine)
-    const q = createQuest(route, { strideM: 0.75, area: { kind: 'demo' }, simulated: false, now: 1, id: 'demo-muted' })
+    const q = createQuest(route, { strideM: 0.75, area: { kind: 'demo' }, simulated: false, now: 1, id: 'muted' })
     await act(async () => api!.begin(q, false, false))
     page.fire('pointerup')
     let p: LatLon = origin

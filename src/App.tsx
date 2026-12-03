@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { haversine, type LatLon } from './geo/geo.ts'
 import { useI18n } from './i18n/index.ts'
 import { useDestinationSearch } from './app/useDestinationSearch.ts'
@@ -30,9 +30,6 @@ import { ghostSprite } from './ghost/art.ts'
 import { PlannerPanel } from './ui/PlannerPanel.tsx'
 import { SettingsContent } from './ui/SettingsSheet.tsx'
 import { UpdateBanner } from './ui/UpdateBanner.tsx'
-import { DEMO_QUEST_ID, DEMO_SETTINGS, DEMO_TICK_MS, demoTimeScale, parseDemo } from './demo/script.ts'
-import { demoAppState } from './app/appState.ts'
-import { useDemoRun } from './app/useDemoRun.ts'
 import { useOnline } from './app/useOnline.ts'
 import { SIM_FALLBACK } from './app/constants.ts'
 import { useAppState } from './app/useAppState.ts'
@@ -47,10 +44,8 @@ type Reroute = (q: QuestState) => Promise<ReroutePatch | undefined>
 /** Screen layout and wiring. State lives in `app/` (reducer and hooks); the pieces on screen are in `ui/`. */
 export default function App() {
   const { t, locale } = useI18n()
-  // `?demo=1` plays a whole quest by itself (for recording); read once per visit.
-  const [demo] = useState(() => typeof location !== 'undefined' && parseDemo(location.search) !== undefined)
   const walkerArt = walkerFor(useLook()).down[0]!
-  const { state, dispatch, latest } = useAppState(demo ? () => demoAppState(DEMO_SETTINGS) : undefined)
+  const { state, dispatch, latest } = useAppState()
   const { settings } = state
   const today = useToday()
   const online = useOnline()
@@ -65,18 +60,16 @@ export default function App() {
   // the runner is created first and handed the reroute function through a ref-stable wrapper.
   const rerouteRef = useRef<Reroute>(async () => undefined)
   const reroute = useCallback<Reroute>((q) => rerouteRef.current(q), [])
-  const runner = useQuestRunner(reroute, { persist: !demo })
+  const runner = useQuestRunner(reroute)
   const questActive = !!runner.quest
   const keep = runner.quest?.route.points ?? (state.result?.ok ? state.result.route.points : undefined)
-  const { world, live, ensureWalk, locateMe, backToDemo, retryBoot, onViewBox, load, lod, roam } = useArea({ state, latest, dispatch, beginQuest: runner.begin, questActive, keep, online, demo, hero: runner.quest?.player ?? state.start })
+  const { world, live, ensureWalk, locateMe, backToDemo, retryBoot, onViewBox, load, lod, roam } = useArea({ state, latest, dispatch, beginQuest: runner.begin, questActive, keep, online, hero: runner.quest?.player ?? state.start })
   const planner = usePlanner({
     world,
-    ensureWalk: demo ? undefined : ensureWalk,
+    ensureWalk,
     latest,
     dispatch,
     commitFields,
-    // The demo always plans the dusk-to-night walk, whatever the real time.
-    night: demo ? true : undefined,
     // On phones the panel sits under the map: bring the map back into view.
     onPlanned: () => {
       const map = mapWrap.current
@@ -88,11 +81,11 @@ export default function App() {
   })
 
   useEffect(() => {
-    if (!demo) saveSettings(settings)
-  }, [settings, demo])
+    saveSettings(settings)
+  }, [settings])
   useEffect(() => {
-    if (!demo) saveAvoid([...state.avoid])
-  }, [state.avoid, demo])
+    saveAvoid([...state.avoid])
+  }, [state.avoid])
 
   // Planning screen: calm music at a steady tempo, starting on the first tap (autoplay rules).
   useEffect(() => {
@@ -166,7 +159,6 @@ export default function App() {
   }
 
   const startQuest = () => {
-    const demoRun = demo && latest.current.result?.ok ? latest.current.result.route : undefined
     const s = latest.current
     if (!s.result?.ok || beginning.current) return
     beginning.current = true
@@ -176,11 +168,8 @@ export default function App() {
     runner.begin(
       createQuest(
         { mode: r.mode, points: r.points, distanceM: r.distanceM, steps: r.steps, targetSteps: questGoalSteps(r), checkpoints: r.checkpoints },
-        { strideM: s.settings.strideM, area, id: demoRun ? DEMO_QUEST_ID : undefined, simulated: demo, now: Date.now(), sim: demoRun ? { timeScale: demoTimeScale(demoRun.distanceM), noiseM: 0, tickMs: DEMO_TICK_MS } : undefined },
+        { strideM: s.settings.strideM, area, simulated: false, now: Date.now() },
       ),
-      false,
-      // The demo starts without a tap: sound waits for the first one (autoplay rules).
-      !demo,
     )
   }
 
@@ -218,8 +207,6 @@ export default function App() {
     planner.plan(false)
   })
 
-  useDemoRun({ demo, world, result: state.result, plan: planner.plan, start: startQuest, questActive })
-
   if (runner.quest && world) {
     return (
       <QuestScreen
@@ -238,7 +225,6 @@ export default function App() {
         walker={walkerArt}
         onEnd={endQuest}
         onUseSim={() => runner.switchToSimulation(SIM_FALLBACK.timeScale, SIM_FALLBACK.noiseM)}
-        demo={demo}
       />
     )
   }

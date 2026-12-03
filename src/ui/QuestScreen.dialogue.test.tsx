@@ -7,7 +7,6 @@ import { createQuest } from '../quest/quest.ts'
 import type { QuestRoute } from '../quest/types.ts'
 import type { QuestState } from '../quest/quest.ts'
 import { placeCheckpoints } from '../routing/checkpoints.ts'
-import { DEMO_NEXT_LINE_MS } from '../demo/script.ts'
 import { QuestScreen } from './QuestScreen.tsx'
 import type { Pickup } from './useQuestRunner.ts'
 
@@ -43,7 +42,7 @@ afterEach(async () => {
 const base = (): QuestState =>
   createQuest(route, { strideM: 0.75, area: { kind: 'demo' }, simulated: true, now: 1_000 })
 
-async function show(collected: number, pickup: Pickup | undefined, demo: boolean) {
+async function show(collected: number, pickup: Pickup | undefined) {
   const quest = { ...base(), collected }
   await act(async () =>
     root.render(
@@ -58,7 +57,6 @@ async function show(collected: number, pickup: Pickup | undefined, demo: boolean
           walker={{} as never}
           onEnd={() => {}}
           onUseSim={() => {}}
-          demo={demo}
         />
       </I18nProvider>,
     ),
@@ -71,16 +69,16 @@ const wait = async (ms: number) => {
   for (let t = 0; t < ms; t += 50) await act(async () => void (await vi.advanceTimersByTimeAsync(50)))
 }
 
-describe('welcome dialogue shows once per quest (demo requirement D10)', () => {
-  it('demo: intro, gem 1, gem 2 ... never shows the intro again', async () => {
+describe('welcome dialogue shows once per quest', () => {
+  it('intro, gem 1, gem 2 ... never shows the intro again', async () => {
     const seen: string[] = []
     const sample = () => seen.push(dialogText())
-    await show(0, undefined, true)
+    await show(0, undefined)
     sample()
     expect(dialogText()).toContain(intro)
-    await wait(DEMO_NEXT_LINE_MS + 1500) // still inside the intro when the first gem arrives
+    await wait(4000) // untouched, the intro stays open until the first gem arrives
     for (let n = 1; n < total; n++) {
-      await show(n, gem(n), true)
+      await show(n, gem(n))
       sample()
       expect(dialogText()).toContain(`${n} of ${total}`)
       for (let s = 0; s < 10; s++) {
@@ -93,9 +91,9 @@ describe('welcome dialogue shows once per quest (demo requirement D10)', () => {
   })
 
   it('normal quest: a gem reached while the intro is open ends the intro', async () => {
-    await show(0, undefined, false)
+    await show(0, undefined)
     expect(dialogText()).toContain(intro)
-    await show(1, gem(1), false)
+    await show(1, gem(1))
     expect(dialogText()).toContain(`1 of ${total}`)
     await wait(6000) // pickup closes by its timer
     expect(host.querySelector('.dialog')).toBeNull()

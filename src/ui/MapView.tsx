@@ -1,7 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import type { BBox, LatLon } from '../geo/geo.ts'
 import { useI18n } from '../i18n/index.ts'
-import { DEMO_CLOSE_ZOOM } from '../demo/script.ts'
 import { PixelIcon } from './PixelIcons.tsx'
 import { parseTimeParam } from '../render/daylight.ts'
 import { decorOn, subscribeDecor } from '../decor/pref.ts'
@@ -68,17 +67,13 @@ type Props = {
   onViewBox?: (box: BBox, centre: LatLon, zoom?: number) => void
   /** What the map shows now; set as `data-map-ready` and `data-map-pending` on the canvas (no visible change). */
   load?: MapLoad
-  /** The demo run's day-cycle moment (epoch ms); wins over `?time=`. */
-  clockAt?: number
-  /** The demo run's camera: blend 0 is close on the walker, 1 shows the whole `bounds`. */
-  shot?: { blend: number; bounds: BBox }
 }
 
 /**
  * Memoised on purpose: the screen around it re-renders on every keystroke and every clock tick,
  * and the map only needs to follow its own props (callers pass stable callbacks and objects).
  */
-export const MapView = memo(function MapView({ map, route, markers, focus, focusKey, onTap, onLongPress, longPress, lod, roam, home, quest, ghost, heroProbe, follow, pickup, onUserPan, avoided, sights, onLocate, locating, onView, bubble, bottomReserve, onViewBox, load, clockAt, shot }: Props) {
+export const MapView = memo(function MapView({ map, route, markers, focus, focusKey, onTap, onLongPress, longPress, lod, roam, home, quest, ghost, heroProbe, follow, pickup, onUserPan, avoided, sights, onLocate, locating, onView, bubble, bottomReserve, onViewBox, load }: Props) {
   const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
@@ -132,7 +127,7 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
     }
     carry.current = undefined
     renderer.onViewChange((box, centre, zoom) => onViewBoxRef.current?.(box, centre, zoom))
-    // `?time=19:45` previews the lighting at that local time (screenshots, demo video).
+    // `?time=19:45` previews the lighting at that local time (screenshots).
     if (typeof location !== 'undefined') renderer.setClockOverride(parseTimeParam(location.search))
     renderer.setDecor(decorOn())
     renderer.requestRender()
@@ -214,18 +209,8 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
   useEffect(() => subscribeDecor(() => rendererRef.current?.setDecor(decorOn())), [])
 
   useEffect(() => {
-    if (clockAt !== undefined) rendererRef.current?.setClockAt(clockAt)
-  }, [clockAt, map, frame])
-
-  useEffect(() => {
     rendererRef.current?.setBubble(bubble)
   }, [bubble, map, frame])
-
-  // After the follow effect above, so the demo camera has the last word on the zoom and the centre.
-  useEffect(() => {
-    if (shot && quest?.player) rendererRef.current?.autoShot(quest.player, shot.bounds, shot.blend, DEMO_CLOSE_ZOOM)
-    else rendererRef.current?.clearShot()
-  }, [shot, quest, map, frame])
 
   const pickupN = pickup?.n ?? 0
   const pickupRef = useRef(pickup)

@@ -5,7 +5,7 @@ import { plausibleAheadM } from './snap.ts'
 import { ARRIVAL_MIN_WALKED, ARRIVAL_PROGRESS } from './collect.ts'
 import { offLine, pathLength, polyline, routeOf, simulateWalk } from './cornerTurn.testutil.ts'
 
-// Task 93 (demo-mode D9, quest 6i): the simulated walker takes every turn and covers the whole route.
+// Task 93 (quest 6i): the simulated walker takes every turn and covers the whole route.
 const ROUTES = {
   L: polyline([[0, 200], [90, 200]]),
   /** Out and back along a street with the two legs 8 m apart: the return leg is close to the way out. */

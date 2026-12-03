@@ -20,7 +20,7 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 6. WHEN the walker is more than 25 m (or 1.5 × accuracy, at most 60 m) from the route for two fixes in a row, or is diverging by heading (requirement 6m), THE SYSTEM SHALL treat the walker as off the route and ask for a new route (requirement 6m); the "you left the route" hint follows requirement 6m.4. (Task N3 changed 40 m to 25 m.)
 7. IF location permission is denied, times out, is unavailable, or the page is not secure, THEN THE SYSTEM SHALL explain it in the user's language and keep the app usable (tap-to-place, the bundled demo map, and "Simulate instead" for a quest on a device without GPS).
 8. THE SYSTEM SHALL save the active quest to local storage and resume it after a reload or lost signal (restoring the same map), and SHALL keep the screen on with the Screen Wake Lock API where supported.
-9. THE SYSTEM SHALL offer a simulated walk only as the fallback when location is unavailable or denied: the quest screen then shows "Simulate instead", which switches the running quest to the simulator at fixed defaults (time scale ×20, 5 m of GPS noise) and shows the "Simulation ×N" badge. THE SYSTEM SHALL NOT offer a way to start a simulated walk from the Bag or the planner (the Bag box "Demo walk" was removed). The simulator itself (`simulate.ts`, `simSource.ts`) stays for the fallback, the `?demo=1` run and the tests.
+9. THE SYSTEM SHALL offer a simulated walk only as the fallback when location is unavailable or denied: the quest screen then shows "Simulate instead", which switches the running quest to the simulator at fixed defaults (time scale ×20, 5 m of GPS noise) and shows the "Simulation ×N" badge. THE SYSTEM SHALL NOT offer a way to start a simulated walk from the Bag or the planner (the Bag box "Demo walk" was removed). The simulator itself (`simulate.ts`, `simSource.ts`) stays for the fallback and the tests.
 
 ### Requirement 6b (review, Nov 2026): A trustworthy quest runner
 
@@ -44,7 +44,7 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 14. THE SYSTEM SHALL show "no signal" WHEN a real quest has had no accepted fix for 30 s, and "weak signal" WHEN fixes have been rejected for poor accuracy for 5 s, from one pure function of the quest state and the clock.
 15. THE SYSTEM SHALL keep the quest rules (filter, odometer, gems, off-route, finish, persistence format, step credit, reroute tickets) in pure modules without React or browser APIs, and the React hook SHALL only connect the location source, sound, wake lock and rendering to them.
 16. WHEN the quest ends, the page is closed or the hook unmounts, THE SYSTEM SHALL stop the location source and the simulator (also in the middle of a tick), release the wake lock, drop pending reroute answers and ignore late errors and fixes.
-17. WHEN the user runs the demo walk at ×1 to ×120, THE SYSTEM SHALL still collect every gem in order and finish, with and without GPS noise and glitches; a gentle reroute toward the next gem SHALL still not show "you left the route".
+17. WHEN a quest runs on the simulator at ×1 to ×120, THE SYSTEM SHALL still collect every gem in order and finish, with and without GPS noise and glitches; a gentle reroute toward the next gem SHALL still not show "you left the route".
 
 ### Requirement 6c (task 69): Step counting
 
@@ -100,8 +100,8 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 
 #### Acceptance Criteria
 
-1. WHILE a quest runs on the simulator or the demo, THE SYSTEM SHALL move the hero along the planned route polyline at the constant pace of the simulator (walking speed × time scale), on the frame clock, whatever the fix times, GPS noise or frame times: every frame advances by `speed × dt` within ±10 %, except at a deliberate stop at the end of the route.
-2. THE SYSTEM SHALL use fixes in a simulation only to limit how far the hero may run ahead of the newest fix (20 m plus 1.5 s of walking); a resume or a reroute starts a new line and places the hero at its first fix. A late, noisy or far-ahead fix SHALL NOT speed it up, slow it down, move it back or place it ahead (task 93: placing it at a jump made it skip turns, demo-mode D9).
+1. WHILE a quest runs on the simulator, THE SYSTEM SHALL move the hero along the planned route polyline at the constant pace of the simulator (walking speed × time scale), on the frame clock, whatever the fix times, GPS noise or frame times: every frame advances by `speed × dt` within ±10 %, except at a deliberate stop at the end of the route.
+2. THE SYSTEM SHALL use fixes in a simulation only to limit how far the hero may run ahead of the newest fix (20 m plus 1.5 s of walking); a resume or a reroute starts a new line and places the hero at its first fix. A late, noisy or far-ahead fix SHALL NOT speed it up, slow it down, move it back or place it ahead (task 93: placing it at a jump made it skip turns).
 3. WHILE a real GPS quest runs, THE SYSTEM SHALL keep the dead-reckoning glide of requirement 6f, project the glide position onto the route and show route progress that never decreases. A reading behind the shown progress by up to 15 m SHALL be ignored; when the walker truly goes back further, the hero SHALL follow 15 m behind without a jump.
 4. WHILE the walker is off the route line (`offRoute`), THE SYSTEM SHALL draw the hero at the glide position, as before.
 5. THE SYSTEM SHALL cover requirements 1 to 3 with property tests at ×1, ×5 and ×20 with irregular frame times and noisy fixes.
@@ -141,20 +141,20 @@ Field test (iPhone, task N3): routes did not update fast enough, and no new rout
 8. THE SYSTEM SHALL NOT mark off-route for: a single outlier fix; a standing walker whose fixes jitter by 30 to 50 m of accuracy; a walker along the route whose fixes drift by up to the accuracy; a wobble across the street of up to 15 m while moving along it (the walk heading stays within 50° of the route).
 9. THE SYSTEM SHALL plan the new route from the current position as before (reconnect to the old route within ±5 % of the remaining steps, otherwise a full plan that avoids the street just left) and, when the walk heading is known, prefer, among the reconnections that fit the budget, one whose first leg continues in that direction (the full plan is unchanged: it avoids the street just left). The safety and night weights SHALL NOT change.
 10. THE SYSTEM SHALL keep planning in the worker and the fix handler SHALL NOT wait for it; the reroute timing budget of routing 7c.8 SHALL hold.
-11. THE SYSTEM SHALL keep: the GPS filter, odometer jitter immunity, hysteresis, gem collection, reroute tickets, `patchFits` (a patch is still refused once the walker is more than 60 m from where it was computed; at the new cadence a request is made after 10 m, so the walker is within a few metres of it), and the demo walk at ×1 to ×120 (every gem in order, the finish, with and without noise).
+11. THE SYSTEM SHALL keep: the GPS filter, odometer jitter immunity, hysteresis, gem collection, reroute tickets, `patchFits` (a patch is still refused once the walker is more than 60 m from where it was computed; at the new cadence a request is made after 10 m, so the walker is within a few metres of it), and the simulated walk at ×1 to ×120 (every gem in order, the finish, with and without noise).
 12. THE SYSTEM SHALL cover 1 to 9 with unit tests, scenario tests (a synthetic walker leaving at 30°, 60°, 90°, 120°, 150° and 180°), fast-check properties (noise never triggers; a straight walk at 60° or more asks within 30 m walked at 0.8 to 3 m/s and 1 to 5 s fixes; requests are at least 6 s apart and at most one is in flight; applying the patch puts the walker on the route; the machine is deterministic) and a session test that applies a patch computed after a sideways departure.
 
 Limit, stated plainly: at 30° off the route the offset grows by half a metre per metre walked, so the 25 m threshold is crossed after about 50 m; the early rule needs more than 50°. A request for every angle comes within 10 m of walking after detection, not within 25 m of walking.
 
 ### Requirement 6h (task 85): Arrival counts only after the route was walked
 
-**User Story:** As a walker on a loop (start = finish) or on an A → B walk whose finish is near the start, I want the quest to end only when I have really walked it, so that the simulated walk, the demo and real GPS never say "you reached the flag" with 0 steps.
+**User Story:** As a walker on a loop (start = finish) or on an A → B walk whose finish is near the start, I want the quest to end only when I have really walked it, so that the simulated walk and real GPS never say "you reached the flag" with 0 steps.
 
 #### Acceptance Criteria
 
 1. THE SYSTEM SHALL collect the finish only WHEN route progress (`alongM`, which never decreases while on the route) is at least 90 % of the route length AND the odometer shows at least 50 % of the route length, whatever the distance between the position and the finish.
 2. THE SYSTEM SHALL collect any other gem only WHEN route progress has come within `max(2 × pickup radius, 40 m)` of the gem's place along the route, so a gem that lies near the start in a loop is not taken at the start.
-3. THE SYSTEM SHALL apply requirements 1 and 2 to real GPS, the simulator and the demo alike (one rule in the quest machine), and after a reroute against the rerouted line.
+3. THE SYSTEM SHALL apply requirements 1 and 2 to real GPS, the simulator alike (one rule in the quest machine), and after a reroute against the rerouted line.
 4. WHEN the whole route has been walked, THE SYSTEM SHALL finish as before.
 5. THE SYSTEM SHALL cover requirements 1 to 4 with unit tests, a fast-check property (for any loop and any monotonic progress sequence, no arrival below the threshold, arrival once the whole route is walked) and an App-level regression with a circular simulated quest.
 

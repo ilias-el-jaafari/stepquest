@@ -36,8 +36,6 @@ type Args = {
   /** Route on screen (quest or plan): its cells are never evicted while streaming. */
   keep?: readonly LatLon[]
   online?: boolean
-  /** The self-playing demo: the bundled area only, no saved quest, no location, no downloads. */
-  demo?: boolean
   /** The centre of the detail radius (requirement 25): the walker in a quest, else the planner's start. */
   hero?: LatLon
 }
@@ -75,7 +73,7 @@ async function withRouteCells(w: World, route: readonly LatLon[], cached: (c: { 
  * quest), live downloads around a point, "use my location", and loading the area the map was
  * moved to. Every function reads the newest state from `latest`, so none of them goes stale.
  */
-export function useArea({ state, latest, dispatch, beginQuest, questActive, keep, online = true, demo = false, hero }: Args) {
+export function useArea({ state, latest, dispatch, beginQuest, questActive, keep, online = true, hero }: Args) {
   const [world, setWorldState] = useState<World>()
   const worldRef = useRef<World>(undefined)
   const setWorld = useCallback((w: World) => {
@@ -98,11 +96,11 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
   const [load, setLoad] = useState<MapLoad>(IDLE_LOAD)
   // With a route planned or a quest running the frame follows the view.
   // A streamed map always follows the view (the camera is not tied to the frame; map-rendering requirement 26.2).
-  const follows = STREAMING_ENABLED && !demo
+  const follows = STREAMING_ENABLED
   const reanchor = follows || !!state.result?.ok || questActive
   const finish = state.settings.mode === 'oneway' ? state.end : undefined
-  const lod = useLod({ tiles, hero, finish, online, enabled: demo ? false : undefined })
-  const streamView = useStreaming({ world, tiles, graph: client, onWorld: onStreamed, keep, online, onLoad: setLoad, reanchor, enabled: demo ? false : undefined, lod: lod.layer })
+  const lod = useLod({ tiles, hero, finish, online })
+  const streamView = useStreaming({ world, tiles, graph: client, onWorld: onStreamed, keep, online, onLoad: setLoad, reanchor, lod: lod.layer })
   const lodView = lod.onView
   const onViewBox = useCallback(
     (box: BBox, centre: LatLon, zoom?: number) => {
@@ -214,7 +212,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
   const boot = useCallback(async () => {
     dispatch({ type: 'mapStatus', status: 'loading' })
     try {
-      const saved = demo ? undefined : loadQuest(Date.now())
+      const saved = loadQuest(Date.now())
       let w: World | undefined
       if (saved?.area.kind === 'live') {
         w = await liveLoad(saved.area.bbox).catch(() => undefined)
@@ -233,7 +231,6 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
         beginQuest(saved, true)
         return
       }
-      if (demo) return
       if (saved?.area.kind === 'live') dispatch({ type: 'resumeFailed' })
       if (saved && saved.area.kind === 'demo' && !mapFits) clearQuest()
       // No quest to resume: load the map around the walker when location is already allowed,
@@ -244,7 +241,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
     } catch {
       dispatch({ type: 'mapStatus', status: 'failed' })
     }
-  }, [dispatch, liveLoad, beginQuest, setWorld, client, demo])
+  }, [dispatch, liveLoad, beginQuest, setWorld, client])
   const booted = useRef(false)
   useEffect(() => {
     if (booted.current) return
@@ -268,7 +265,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
   const { mode, targetSteps, strideM } = state.settings
   const ready = !!world
   useEffect(() => {
-    if (demo || !STREAMING_ENABLED || !ready || !online) return
+    if (!STREAMING_ENABLED || !ready || !online) return
     const key = `${start.lat},${start.lon},${mode === 'oneway' ? `${end?.lat},${end?.lon}` : ''},${targetSteps},${strideM}`
     if (failedWalk.current === key) return
     const timer = setTimeout(() => {
@@ -277,7 +274,7 @@ export function useArea({ state, latest, dispatch, beginQuest, questActive, keep
       })
     }, WALK_PREFETCH_DELAY_MS)
     return () => clearTimeout(timer)
-  }, [demo, ready, online, start, end, mode, targetSteps, strideM, ensureWalk, needNow])
+  }, [ready, online, start, end, mode, targetSteps, strideM, ensureWalk, needNow])
 
   return { world, live, ensureWalk, locateMe, backToDemo, retryBoot: boot, onViewBox, load, lod, roam: follows }
 }

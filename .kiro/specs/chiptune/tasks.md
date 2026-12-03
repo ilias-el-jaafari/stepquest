@@ -10,6 +10,6 @@
   - _Requirements: C4, C5_
 - [x] 90.5 UI: "Chiptune music" checkbox (EN, ES); `useGhost` plays the scare jingle
   - _Requirements: C3.2, C4.1_
-- [x] 90.6 Tests: theme, music player, jingles and ducking, settings, engine mute rules, demo events to jingles
+- [x] 90.6 Tests: theme, music player, jingles and ducking, settings, engine mute rules, quest events to jingles
   - _Requirements: C1 to C7_
 - [x] 90.7 Docs: steering (`tech.md`, `visual-style.md` sound section, `product.md`), `README.md` hook list, hook `chiptune-tests`, spec index, voice-audio notes (task 37, requirement 7f.2)

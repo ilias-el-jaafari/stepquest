@@ -51,7 +51,7 @@ Everything is synthesized in code with the Web Audio API. There are no samples, 
 2. WHEN sound is muted while audio runs, THE SYSTEM SHALL silence it at once (buses to zero, the music timer stopped, speech stopped) and suspend the context.
 3. WHEN sound is unmuted by a tap, THE SYSTEM SHALL create or resume the context in that tap, and the music that was asked for (menu or quest) SHALL start in time with the next bar.
 4. WHEN the music setting is turned off, THE SYSTEM SHALL fade the loop out at once and stop its timer; turning it on again starts it in the same tap. Jingles are not affected.
-5. THE SYSTEM SHALL create the AudioContext only inside a gesture (as before). The self-playing `?demo=1` run starts silent and begins to play at the first tap.
+5. THE SYSTEM SHALL create the AudioContext only inside a gesture (as before). A quest that begins without a gesture (after a reload) starts silent and begins to play at the first tap.
 6. THE SYSTEM SHALL load the composed loop with a dynamic `import()` the first time music is audible, so the main bundle holds no part of the composition.
 
 ### Requirement C6: Loudness
@@ -60,7 +60,7 @@ Everything is synthesized in code with the Web Audio API. There are no samples, 
 2. THE SYSTEM SHALL keep every jingle at or below 0.5 of full scale before the effects and master sliders, and SHALL run the master through a limiter where the browser offers one, so the mix of music, jingles and voice does not clip.
 3. THE SYSTEM SHALL give every note an envelope that starts and ends at zero (no clicks).
 
-### Requirement C7: Demo mode
+### Requirement C7: Quest events without a first gesture
 
-1. IN `?demo=1` the quest events SHALL produce the same jingles as a real walk: a gem jingle at each gem (the last-gem variant before the flag), the scare jingle when the light first turns to dusk, and the finish jingle at the finish; the loop SHALL play from the first tap and stop at the finish.
-2. THE SYSTEM SHALL need no demo-only audio code: the events take the normal path.
+1. WHILE a quest runs (a real walk or the simulator) the quest events SHALL produce the same jingles as a real walk: a gem jingle at each gem (the last-gem variant before the flag), the scare jingle when the light first turns to dusk, and the finish jingle at the finish; the loop SHALL play from the first tap and stop at the finish.
+2. THE SYSTEM SHALL need no special audio code for a quest resumed without a gesture: the events take the normal path.

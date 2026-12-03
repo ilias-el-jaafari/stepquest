@@ -69,7 +69,7 @@ StepQuest is a Kiroween entry, so the map gets a light, tasteful Halloween dress
 
 ### Requirement H11: Readable in a video at quest zoom, day and night
 
-**User Story:** As a viewer of the demo video, I want to see the Halloween dressing at once at the normal quest zoom, so that the theme reads without pausing the video.
+**User Story:** As a viewer of a screen recording, I want to see the Halloween dressing at once at the normal quest zoom, so that the theme reads without pausing the recording.
 
 #### Acceptance Criteria
 

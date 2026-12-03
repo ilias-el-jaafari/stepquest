@@ -20,7 +20,7 @@ Part of the StepQuest specs; see [../README.md](../README.md). Task numbers are 
   - _Requirements: 6.5_
 - [x] 18. Persistence in localStorage (resume after reload or lost signal, same map restored), Screen Wake Lock with re-acquire on visibility change
   - _Requirements: 6.8_
-- [x] 19. Walk simulator (speed ×1–×120, optional GPS noise and glitches) for testing and the demo video; resumable
+- [x] 19. Walk simulator (speed ×1–×120, optional GPS noise and glitches) for testing; resumable
   - _Requirements: 6.9_
 - [x] 19b. The Bag box "Demo walk" (checkbox, speed, GPS wobble) is removed; the simulator is offered only as "Simulate instead" when location is denied, with fixed defaults (×20, 5 m noise: `SIM_FALLBACK`). Tests: the Bag and planner offer no simulation; with location denied, "Simulate instead" starts the simulator, which moves and saves; the removed keys are gone from en and es
   - _Requirements: 6.9_
@@ -57,7 +57,7 @@ Findings and rationale: see "Architecture review (Nov 2026)" in [design.md](desi
   - _Requirements: 6b.12_
 - [x] 64.9 Wake lock: one sentinel, release after a late resolve, `onChange` for the HUD
   - _Requirements: 6b.13_
-- [x] 64.10 Simulator source: stop in the middle of a tick; demo ×20 end to end with noise and glitches
+- [x] 64.10 Simulator source: stop in the middle of a tick; simulator ×20 end to end with noise and glitches
   - _Requirements: 6b.16, 6b.17_
 - [x] 64.11 `QuestSession` (pure controller: fixes, save throttle, step credit, reroute tickets) and a thin `useQuestRunner`; `signalStatus` out of `QuestScreen`; hook cleanup (late errors, unmount, timers)
   - _Requirements: 6b.14, 6b.15, 6b.16_
@@ -117,8 +117,8 @@ Findings and rationale: see "Architecture review (Nov 2026)" in [design.md](desi
 
 ## Progress cannot skip a leg (task 93, requirement 6i)
 
-- [x] 93.4 `plausibleAheadM` window in `applyFix`, non-decreasing `alongM`, real-GPS hero projection capped at the progress plus 25 m; tests on U-turn and zig-zag traces with noise (see [demo-mode tasks](../demo-mode/tasks.md) 93)
-  - _Requirements: 6i.1 to 6i.4, demo-mode D9_
+- [x] 93.4 `plausibleAheadM` window in `applyFix`, non-decreasing `alongM`, real-GPS hero projection capped at the progress plus 25 m; tests on U-turn and zig-zag traces with noise 
+  - _Requirements: 6i.1 to 6i.4_
 
 ## Short routes (task K1, requirements 6j and 6k)
 

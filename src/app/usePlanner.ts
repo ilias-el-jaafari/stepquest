@@ -39,15 +39,13 @@ type Args = {
   commitFields: () => { targetSteps: number; strideM: number }
   /** Called after a route was planned and is still wanted (for example to scroll the map into view). */
   onPlanned?: () => void
-  /** Fixes the "walk at night" choice instead of reading the clock (the self-playing demo plans the same route every time). */
-  night?: boolean
 }
 
 /**
  * Planning and rerouting run in a Web Worker (or on the main thread where there is none).
  * `plan` is safe to call twice in a row: the second call finds a request already out.
  */
-export function usePlanner({ world, ensureWalk, latest, dispatch, commitFields, onPlanned, night: fixedNight }: Args) {
+export function usePlanner({ world, ensureWalk, latest, dispatch, commitFields, onPlanned }: Args) {
   const client = useRef<PlanClient>(undefined)
   client.current ??= new PlanClient()
   useEffect(() => {
@@ -72,7 +70,7 @@ export function usePlanner({ world, ensureWalk, latest, dispatch, commitFields, 
       dispatch({ type: 'planStart', token, seed })
       // Safe routing is always on. From sunset to sunrise (at the start or by the estimated end
       // of the walk) lighting counts more, automatically.
-      const night = fixedNight ?? walkIsAtNight(s.start, Date.now(), targetSteps, strideM)
+      const night = walkIsAtNight(s.start, Date.now(), targetSteps, strideM)
       const req: RouteRequest = { mode: s.settings.mode, start: s.start, end: s.settings.mode === 'oneway' ? s.end : undefined, targetSteps, strideM, seed }
       const opts = { safe: true, night, avoid: [...s.avoid] }
       void (async () => {
@@ -106,7 +104,7 @@ export function usePlanner({ world, ensureWalk, latest, dispatch, commitFields, 
         }
       })()
     },
-    [world, ensureWalk, latest, dispatch, commitFields, fixedNight],
+    [world, ensureWalk, latest, dispatch, commitFields],
   )
 
   const reroute = useCallback(

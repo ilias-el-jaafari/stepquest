@@ -3,6 +3,12 @@ import { en } from './en.ts'
 
 export type Locale = 'en' | 'es'
 
+/** `?lang=es` or `?lang=en` in a query string (screenshots, links); anything else is no choice. */
+export function parseLangParam(search: string): Locale | undefined {
+  const lang = new URLSearchParams(search).get('lang')?.trim().toLowerCase()
+  return lang === 'es' || lang === 'en' ? lang : undefined
+}
+
 export function readStoredLocale(): Locale | undefined {
   if (typeof localStorage === 'undefined') return undefined
   try {

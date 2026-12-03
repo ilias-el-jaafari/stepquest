@@ -23,9 +23,6 @@ function seedFor(id: string): number {
   return (h >>> 0) % 100_000
 }
 
-/** A store that keeps nothing. */
-const NO_STORE = { getItem: () => null, setItem: () => {}, removeItem: () => {} }
-
 export type Pickup = { n: number; point: LatLon; index: number; total: number }
 
 function sourceFor(q: QuestState): LocationSource {
@@ -46,9 +43,7 @@ function sourceFor(q: QuestState): LocationSource {
  * and React state. The rules (filter, gems, saving, step credit, reroute tickets) live in
  * `QuestSession` and `applyFix`; nothing here decides what a fix means.
  */
-export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch | undefined>, opts: { persist?: boolean } = {}) {
-  // The self-playing demo leaves nothing behind: its quest is never saved.
-  const store = opts.persist === false ? NO_STORE : undefined
+export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch | undefined>) {
   const rerouteRef = useRef(reroute)
   useLayoutEffect(() => {
     rerouteRef.current = reroute
@@ -164,7 +159,7 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
     (q: QuestState, resumed = false, gesture = !resumed) => {
       const audio = audioEngine()
       // A fresh start runs inside the "Start quest" click, which unlocks audio (iOS).
-      // After a reload (or in the self-playing demo) there is no gesture yet: sound starts on the first tap.
+      // After a reload there is no gesture yet: sound starts on the first tap.
       if (!gesture) audio.armUnlock()
       else audio.unlock()
       audio.stopVoice()
@@ -178,7 +173,7 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
         if (!resumed) speakRef.current(planner.start(q))
         warmRef.current()
       }
-      const session = new QuestSession(q, { store })
+      const session = new QuestSession(q)
       sessionRef.current = session
       session.save()
       setQuest(session.state)
@@ -186,7 +181,7 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
       setError(undefined)
       startTracking(session.state)
     },
-    [startTracking, store],
+    [startTracking],
   )
 
   /** Switch a running quest to the simulator (e.g. after permission was denied). */

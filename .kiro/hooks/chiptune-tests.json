@@ -9,7 +9,7 @@
       "timeout": 120,
       "action": {
         "type": "command",
-        "command": "npx vitest run src/audio/theme.test.ts src/audio/musicPlayer.test.ts src/audio/jingles.test.ts src/audio/engineSound.test.ts src/ui/demoAudio.test.tsx"
+        "command": "npx vitest run src/audio/theme.test.ts src/audio/musicPlayer.test.ts src/audio/jingles.test.ts src/audio/engineSound.test.ts src/ui/questAudio.test.tsx"
       }
     }
   ]

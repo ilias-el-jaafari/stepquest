@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { audioEngine } from '../audio/engine.ts'
-import { demoGapScript } from '../demo/script.ts'
 import { announceNext } from '../sights/route.ts'
 import type { SightMark } from '../sights/types.ts'
 import { checkpointLine, NIGHT_LINES, overtakeCheer, overtakeLine, shouldScare, advanceLines, enqueueLines, type LineQueue, sightLine, SIGHT_GAP_MS, type GhostLine } from '../ghost/director.ts'
@@ -18,15 +17,13 @@ export type GhostSay = GhostLine & { id: number }
 type Args = {
   quest: QuestState
   pickup: Pickup | undefined
-  /** Light phase of the quest's clock (the demo's day cycle, `?time=` or the real time). */
+  /** Light phase of the quest's clock (`?time=` or the real time). */
   phase: Phase
   seed: number
   /** Suggested duration of the walk, minutes, when there is one. */
   durationMin?: number
   /** The sights along the route: Wisp points each one out once, when the hero comes close. */
   sights?: readonly SightMark[]
-  /** The self-playing demo: the ghost follows the scripted gap so every status shows early. */
-  demo?: boolean
   /**
    * Reads the hero's progress as the map shows it, metres. The gap is measured from it, so the chip matches the
    * picture (the quest's own progress trails the smoothed fixes by a few metres); `quest.alongM` when it has none.
@@ -35,7 +32,7 @@ type Args = {
 }
 
 /**
- * Whether the pacer clock runs: always in a simulated walk and the demo; in a real walk only once the hero has
+ * Whether the pacer clock runs: always in a simulated walk; in a real walk only once the hero has
  * really walked `START_WALK_M` (the odometer ignores jitter), so Wisp does not walk off while the player stands.
  */
 function hasStarted(q: QuestState): boolean {
@@ -52,11 +49,10 @@ export function questPace(quest: QuestState, durationMin?: number): Pace {
  * the first steps of a real walk and after the finish), the gap status for the HUD with hysteresis, and the
  * lines it says (gem comments, the night scare, sights and the overtake cheer; the finish is the summary's). The map draws the ghost from `plan`.
  */
-export function useGhost({ quest, pickup, phase, seed, durationMin, demo, sights, heroProbe }: Args) {
+export function useGhost({ quest, pickup, phase, seed, durationMin, sights, heroProbe }: Args) {
   const rate = quest.simulated ? (quest.sim?.timeScale ?? 1) : 1
   const [plan, setPlan] = useState<PacerPlan>(() => {
     const p = startPacer(nowMs(), questPace(quest, durationMin), { rate, alongM: quest.alongM })
-    if (demo) p.gapScript = demoGapScript(rate)
     // A real walk waits for its first steps; a finished quest has no clock at all.
     return hasStarted(quest) ? (quest.finishedAt !== undefined ? pausePacer(p, nowMs()) : p) : pausePacer(p, nowMs())
   })

@@ -55,9 +55,9 @@ Voice levels (peak gain per note): lead 0.08, arpeggio 0.025, bass 0.10, kick 0.
 
 `duckForJingle(g, seconds)` schedules on the `jingleDuck` gain: hold the current value, glide to 0.33 (time constant 0.03 s) now, and glide back to 1 (time constant 0.2 s) at `now + seconds + 0.15`. A second jingle repeats the same call, which extends the duck. The voice duck keeps its own node, so the two never release each other. `playSfx` calls it for the names in `JINGLES` after the effect is accepted (running context, effects bus audible).
 
-## Scare and demo
+## Scare and resumed quests
 
-`useGhost` calls `audioEngine().playSfx('scare')` in the effect that shows the scare lines (once per quest). The demo needs nothing extra: `useQuestRunner` already turns events into jingles with `sfxFor`, and the demo's simulated fixes carry real-world speed, so the loop follows. The first tap unlocks (armed in `begin` with `gesture = false`).
+`useGhost` calls `audioEngine().playSfx('scare')` in the effect that shows the scare lines (once per quest). A quest resumed without a gesture needs nothing extra: `useQuestRunner` already turns events into jingles with `sfxFor`, and the fixes carry real-world speed, so the loop follows. The first tap unlocks (armed in `begin` with `gesture = false`).
 
 ## Tests
 
@@ -65,6 +65,6 @@ Voice levels (peak gain per note): lead 0.08, arpeggio 0.025, bass 0.10, kick 0.
 - `musicPlayer.test.ts`: fake context and clock: notes ahead, no step scheduled twice, seamless loop boundary, stop, pause on hidden and resume in place, muted creates nothing and runs no timer, toggling `chiptune` stops and restarts, theme is loaded lazily.
 - `jingles.test.ts`: durations and levels, `jingleDuckOps` with `valueAt` (down, back, overlap), engine ducks the music for a jingle and not for a click, the voice duck is independent.
 - `audio.test.ts` (settings) and `engineSound.test.ts`: `chiptune` default, sanitize, persistence round trip, `busGains`, `musicAudible`; no context while muted, unmute in a tap creates it, mute suspends it, the context starts only in a gesture, the music bus is capped.
-- `ui/demoAudio.test.tsx`: demo events through the real path (`sfxFor` plus `playSfx`) fire gem, last gem, scare and finish jingles; the loop starts after the first tap and stops at the finish.
+- `ui/questAudio.test.tsx`: quest events begun without a gesture, through the real path (`sfxFor` plus `playSfx`) fire gem, last gem, scare and finish jingles; the loop starts after the first tap and stops at the finish.
 - `ui/SoundMenu.test.tsx`, `ui/useGhost.test.tsx`, `i18n/*`: the new checkbox and keys, the scare jingle once per quest.
 - `fakeAudio.ts` is the shared fake of the Web Audio API for these tests.

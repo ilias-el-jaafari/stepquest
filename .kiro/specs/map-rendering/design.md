@@ -821,12 +821,11 @@ Report (iPhone, Nov 2026): since textures, lamps, fireflies and vector tiles the
 ### Changes
 
 - `chunkLayer.ts`, `atlas.ts`: an atlas tile is read back once (`getImageData`, kept in shared blocks of 256 tiles); a chunk is assembled with `Uint32Array.set` in a reused 512 × 512 buffer and written with one `putImageData`. Tiles whose pixels cannot be read (stub canvases) fall back to `drawImage`. `prefetchStep()` paints one ring chunk per idle frame.
-- `MapRenderer.ts`: the scene cache. `render()` samples the clock once, moves the camera (follow or demo shot) from the walker's shown position, calls `updateScene` (redraw only when dirty, see requirement 24.3), blits the window of the scene that is on screen, then draws the overlay with the same clock value. `sceneDirty` is set by the layers' ticks (source change, water step, flicker step, sky timer, pixel-ratio change) and by clock changes; a camera move compares the origin with the scene's origin. `renderNow()` is used by the resize observer. `stats` counts frames and scene draws.
+- `MapRenderer.ts`: the scene cache. `render()` samples the clock once, moves the camera (follow) from the walker's shown position, calls `updateScene` (redraw only when dirty, see requirement 24.3), blits the window of the scene that is on screen, then draws the overlay with the same clock value. `sceneDirty` is set by the layers' ticks (source change, water step, flicker step, sky timer, pixel-ratio change) and by clock changes; a camera move compares the origin with the scene's origin. `renderNow()` is used by the resize observer. `stats` counts frames and scene draws.
 - `lightingLayer.ts`: far-zoom lamp dots keep a budget for the screen and a separate one for the margin, so the dots on screen do not depend on the margin (golden unchanged). `View.inset` carries the margin.
 - `viewport.ts`: `MAX_DPR = 2`, `backingRatio`.
 - `walkerMotion.ts`: dead reckoning with an exponential lag, evaluated in closed form at the frame time (speed from the last two fixes, extrapolated for at most 1.25 fix intervals, lag 220 ms, walking flag held for 1.5 intervals). Continuous at a fix, independent of the frame rate, no per-frame state. `OverlayLayer.walkerTile(now)` gives the camera the same position the sprite uses; `MapRenderer.follow`/`stopFollow`/`clearShot` replace "centre on each fix".
 - `Sheet.tsx`, `index.css`: the planner sheet keeps its room on phones while hidden (`keep-space`, `visibility: hidden`), so the map never changes size on a tab change.
-- `QuestScreen.tsx`: the simulation badge is not drawn in the demo (demo-mode D7).
 
 ### Results
 
@@ -851,7 +850,6 @@ Inclusive time of `render` in the zoom phase: 6.5 s to 1.65 s; `paintChunk` 5.1 
 - All golden frames are unchanged (the 1× and 2× frames are below the ratio cap; the tile pixels read back and copied equal the `drawImage` result, checked by the goldens on `SoftCanvas`, which gained `getImageData`).
 - `camera.test.ts` (backing store): a ratio above 2 now gives 2 (the old expectations of 3 became 2; a property test and a ratio test were added). `rendererBugs.test.ts` B6 reads the scene canvas. `layers.test.ts` (walker): the position no longer reaches the fix after 900 ms; it keeps gliding and settles.
 - On a phone the walker lags the newest fix by up to about 0.2 s plus the extrapolation; it never stands between fixes.
-- The simulation badge is gone from the demo only.
 
 ### Testing
 

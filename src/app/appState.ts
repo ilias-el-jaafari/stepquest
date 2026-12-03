@@ -108,11 +108,6 @@ export type AppAction =
   | { type: 'resumeFailed' }
   | { type: 'questStarted' }
 
-/** The state of a self-playing demo run: fixed settings, no intro, nothing read from the device. */
-export function demoAppState(settings: Settings): AppState {
-  return { ...initialAppState(), settings, avoid: [], intro: false }
-}
-
 export function initialAppState(): AppState {
   return {
     settings: loadSettings(),

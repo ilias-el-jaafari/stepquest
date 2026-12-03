@@ -4,7 +4,7 @@ Part of the StepQuest specs; see [../README.md](../README.md). See also: [routin
 
 ## Simulation only as a fallback
 
-The Bag no longer has a "Demo walk" box and `App` holds no simulation state. `startQuest` creates a real quest (`simulated` only in the `?demo=1` run). When the location error is `denied`, `QuestScreen` shows "Simulate instead", which calls `useQuestRunner.switchToSimulation(SIM_FALLBACK.timeScale, SIM_FALLBACK.noiseM)` (×20, 5 m noise, in `src/app/constants.ts`). `simulate.ts` and `simSource.ts` stay for that switch, the demo run and the tests.
+The Bag no longer has a "Demo walk" box and `App` holds no simulation state. `startQuest` creates a real quest (`simulated` is false). When the location error is `denied`, `QuestScreen` shows "Simulate instead", which calls `useQuestRunner.switchToSimulation(SIM_FALLBACK.timeScale, SIM_FALLBACK.noiseM)` (×20, 5 m noise, in `src/app/constants.ts`). `simulate.ts` and `simSource.ts` stay for that switch and the tests.
 
 ## Active quest (Phase 2)
 
@@ -106,7 +106,7 @@ flowchart LR
 7. Saved quests are version 2. Version 1 saves are migrated on load. Steps today are credited as walked, for the day of the fix.
 8. The off-route decision (20 m of real walking) can come one fix later than before, because the odometer now counts in chunks of up to 12 m at typical accuracy; the "reroute within N m of the corner" test went from 90 m to 100 m.
 9. Returning to the route after a long gap takes one more fix: the smoother still lags behind the new position, and the walker must be within 70 % of the threshold.
-10. A resumed quest is checked against the loaded map (`routeNearBbox`); a demo quest that does not fit is discarded.
+10. A resumed quest is checked against the loaded map (`routeNearBbox`); a quest saved on the bundled map that does not fit is discarded.
 11. Gentle rerouting toward the next gem still shows no "you left the route" message, and the ×1 to ×120 simulator is unchanged for the user.
 
 ### Outcome (tasks 64.1 to 64.13)
