@@ -1045,3 +1045,30 @@ Fix it in the rasterizer, where every source goes through, so the town layout ne
 - *Delete every building that touches a rail*: removes the whole station hall and a 400 m shed, leaving an empty field; the near-rail strip keeps the part of a big polygon that is far from the tracks, where the station sight (landmarks L16) can stand.
 - *A new `Terrain` value*: touches every `switch` over terrain (painters, overview, decor, routing); a park style costs one case.
 
+## Footprints erased at the hero's feet (requirement 6a.4 a to c, task M2)
+
+### What was wrong
+
+Field test (live iPhone, "Simular paseo (demo)" ×1, forced day): 3 to 5 footprint pairs, darker, stayed behind the hero. Two causes, both confirmed in the code:
+
+1. `FootprintLayer.draw` drew prints with `along <= walked` on purpose, in `P.routeWalked` at alpha 0.6. The camera follows the hero, so only the last few walked pairs were on screen.
+2. `OverlayLayer.draw` passed `quest.alongM` (the last fix) as `walked`. The sprite is placed by `RouteWalker`, which glides ahead of the last fix (up to `SIM_LEAD_*` in a simulation, `REAL_LEAD_M` with GPS), so prints sat at the hero's heels even before the fade. A test that walks the overlay with the old cutoff finds prints 14.5 px (simulated, 5 m/s) and 10.8 px (real GPS, 1.6 m/s) behind the sprite at zoom 16.
+3. Found while testing: `routeCells` clamped the distance of every tile to its segment, so the tile holding the start (its centre up to half a tile behind the start point) got 0 m. Its prints were drawn up to 8 px behind the start but counted as ahead of a hero that had walked 1 m.
+
+### Decision
+
+- `FootprintLayer.draw(ctx, view, px, shownM)` skips every print with `along < shownM - ERASE_TOLERANCE_PX × metresPerTile / scale` (3 device px of slack for the 9-art-pixel stamp and `Math.round`). Nothing is drawn darker on the current route. `drawWalked` keeps the old darker, faded look for `walkedBefore` layers.
+- `OverlayLayer.draw` passes `heroAlongM(now) ?? quest.alongM ?? -Infinity`: the same `RouteWalker.shownM` that places the sprite and measures Wisp's gap, for the same frame time (`placed(now)` is cached per frame, so the trail, the sprite and the camera agree). `heroAlongM` is undefined only while a real-GPS hero is drawn off the line (the last on-route fix is used) or outside a quest (the whole trail).
+- `routeCells` keeps the projection of the first tile before the first point and of the last tile past the last point signed (unclamped); interior corners stay clamped. The layout is still computed once per route and zoom, the skip is one comparison per print, so requirement 11 (calls per frame) is unchanged and the trail costs fewer calls as the walk goes on.
+
+### Alternatives rejected
+
+- *Hide prints within a radius of the sprite*: also erases prints ahead at a hairpin or an out-and-back, where the trail ahead passes next to the hero.
+- *Keep the fade, just move the cutoff*: the field report asks for the walked trail to disappear, and a darker trail under the camera reads as "not erased".
+
+### Tests
+
+`src/render/trailErased.test.ts` walks `OverlayLayer` on the bundled grid at zoom 16 for 60 s, a frame every 250 ms, records every 9 × 9 stamp blit of `OverlayLayer.draw` and checks that none lies more than `ERASE_TOLERANCE_PX` (+1 for rounding) behind the sprite: (a) a simulated walk at 5 m/s with a fix every second, (b) a real-GPS walk at 1.6 m/s with a fix every 2 s and the glide. Each run also checks that the sprite really led the last fix (over 0.5 m), so the test fails on the old cutoff (it does: 14.5 px and 10.8 px). `footprints.test.ts` covers the signed end distances, `layers.test.ts` the skip and `drawWalked`.
+
+Golden frames updated on purpose: "night with lamps, windows, walker, bubble and a pickup, at 2x density" (frame 1) and "far zoom town map with route, avoided street and walker" (frame 1). Both draw a quest with `alongM: 40` and `offRoute: true`, so the first 40 m of footprints, drawn darker before, are now erased. The signed end distances change no pixel on their own (a print's distance is only read by the cutoff). Every other golden keeps its hash.
+

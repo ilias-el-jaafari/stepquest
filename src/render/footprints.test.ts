@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dirIndex, FOOT_DIRS, FOOT_PATTERNS, footprints } from './routePath.ts'
+import { dirIndex, FOOT_DIRS, FOOT_PATTERNS, footprints, routeCells } from './routePath.ts'
 
 describe('route footprints', () => {
   const line = [
@@ -50,5 +50,12 @@ describe('route footprints', () => {
   it('draws nothing for an empty route', () => {
     expect(footprints([], 10, 2)).toEqual([])
     expect(footprints([{ x: 0, y: 0, along: 0 }], 10, 2)).toEqual([])
+  })
+  it('keeps the distance of an end tile signed, so its centre is behind the start by as much as it looks (6a.4)', () => {
+    // Start on the right edge of tile 3, end inside tile 9 (1 tile = 5 m here).
+    const cells = routeCells([{ x: 3.9, y: 0.5 }, { x: 9.2, y: 0.5 }], [0, 26.5])
+    expect(cells[0]!.along).toBeCloseTo(-2) // centre 3.5 is 0.4 tiles behind the start
+    expect(cells.at(-1)!.along).toBeCloseTo(26.5 + 1.5) // centre 9.5 is 0.3 tiles past the end
+    expect(cells[1]!.along).toBeCloseTo(3)
   })
 })

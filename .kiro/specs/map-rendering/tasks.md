@@ -309,3 +309,16 @@ Part of the StepQuest specs; see [../README.md](../README.md). Task numbers are 
     - _Requirements: all_
 
 Verification (task M1.4): ES 390×844 @2x in `shots/M1-station-{before,after}-es-390x844-{day,night}.png` (start 39.4660, -0.3772, one zoom step out) and `shots/M1-station-route-after-es-390x844-{day,night}.png` (route from 39.4670, -0.3772 that passes the station). Night walk benchmark `SIMSPEED=20`: 43 to 47 fps on the sim walk against 27 to 51 for the previous build measured back to back on a busy machine (no regression).
+
+## Footprints erased at the hero's feet (task M2, requirement 6a.4 a to c)
+
+- [x] M2 No footprints behind the hero
+  - [x] M2.1 Spec first: requirement 6a.4 a to c, design "Footprints erased at the hero's feet"
+    - _Requirements: 6a.4_
+  - [x] M2.2 Tests: `trailErased.test.ts` (simulated and real-GPS walks, stamps against the sprite, fails on the old cutoff), `footprints.test.ts` (signed end distances), `layers.test.ts` (prints behind the cutoff are skipped, `drawWalked` draws all)
+    - _Requirements: 6a.4 a to c_
+  - [x] M2.3 `FootprintLayer.draw` skips walked prints (`ERASE_TOLERANCE_PX`), `drawWalked` for `walkedBefore`; `OverlayLayer.draw` cuts at `heroAlongM(now)`; `routeCells` signed at the ends
+    - _Requirements: 6a.4 a to c_
+  - [x] M2.4 Goldens on purpose (2 frames with a walked stretch, see design), `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build`
+    - _Requirements: all_
+

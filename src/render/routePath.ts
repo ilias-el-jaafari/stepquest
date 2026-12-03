@@ -20,7 +20,11 @@ export function routeCells(points: readonly Pt[], cumulative: readonly number[])
       const last = out[out.length - 1]
       if (last && last.x === x && last.y === y) return
       // Distance along this segment at the tile centre's projection.
-      const t = Math.max(0, Math.min(1, ((x + 0.5 - a.x) * (b.x - a.x) + (y + 0.5 - a.y) * (b.y - a.y)) / (span * span)))
+      // Clamped to the segment, except before the route's first point and past its last: the tile holding an end
+      // has its centre up to half a tile beyond it, and its distance stays signed so a print drawn there is
+      // behind (or past) the end by as much as it looks (requirement 6a.4).
+      const raw = ((x + 0.5 - a.x) * (b.x - a.x) + (y + 0.5 - a.y) * (b.y - a.y)) / (span * span)
+      const t = Math.max(i === 1 ? -Infinity : 0, Math.min(i === points.length - 1 ? Infinity : 1, raw))
       out.push({ x, y, along: startAlong + segLen * t })
     })
   }
