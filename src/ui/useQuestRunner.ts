@@ -204,19 +204,6 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
     [startTracking],
   )
 
-  /** Change the time scale of a running simulated quest in place (same quest, same position). */
-  const setSimSpeed = useCallback(
-    (timeScale: number) => {
-      const session = sessionRef.current
-      const q = session?.state
-      if (!session || !q || !q.simulated || q.finishedAt !== undefined) return
-      session.replace({ ...q, sim: { ...q.sim, noiseM: q.sim?.noiseM ?? 0, timeScale } })
-      setQuest(session.state)
-      startTracking(session.state)
-    },
-    [startTracking],
-  )
-
   const end = useCallback(() => {
     // Back to the planning screen: the quest tune slows into the calm menu music.
     audioEngine().playMenuMusic()
@@ -258,5 +245,5 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
     }
   }, [])
 
-  return { quest, pickup, error, wakeActive, begin, end, switchToSimulation, setSimSpeed }
+  return { quest, pickup, error, wakeActive, begin, end, switchToSimulation }
 }

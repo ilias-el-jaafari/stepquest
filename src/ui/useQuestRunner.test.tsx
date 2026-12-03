@@ -194,24 +194,3 @@ describe('quest runner language', () => {
     expect(stopVoice).not.toHaveBeenCalled()
   })
 })
-
-describe('quest runner simulation speed (FD5)', () => {
-  it('changes the time scale of the running quest in place', async () => {
-    await act(async () => root.render(<I18nProvider><Probe /></I18nProvider>))
-    const q: QuestState = { ...createQuest(route, { strideM: 0.75, area: { kind: 'demo' }, simulated: true, now: 1, id: 'sim-run', sim: { timeScale: 1, noiseM: 0, tickMs: 1000 } }), alongM: 300 }
-    await act(async () => api!.begin(q))
-    await act(async () => api!.setSimSpeed(10))
-    expect(api!.quest!.sim).toMatchObject({ timeScale: 10, noiseM: 0, tickMs: 1000 })
-    expect(api!.quest!.id).toBe('sim-run')
-    expect(api!.quest!.alongM).toBe(300)
-    expect(api!.quest!.finishedAt).toBeUndefined()
-    await act(async () => api!.end())
-  })
-
-  it('ignores a real-GPS quest', async () => {
-    await start()
-    await act(async () => api!.setSimSpeed(10))
-    expect(api!.quest!.simulated).toBe(false)
-    expect(api!.quest!.sim).toBeUndefined()
-  })
-})

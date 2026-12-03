@@ -4,7 +4,6 @@ import { useI18n } from '../i18n/index.ts'
 import { DEMO_CLOSE_ZOOM } from '../demo/script.ts'
 import { PixelIcon } from './PixelIcons.tsx'
 import { parseTimeParam } from '../render/daylight.ts'
-import { DAYLIGHT_MINUTES, forceDayOn, subscribeForceDay } from '../render/forceDay.ts'
 import { decorOn, subscribeDecor } from '../decor/pref.ts'
 import { nowMs } from '../render/env.ts'
 import { MapRenderer, type GhostOverlay, type Markers, type QuestOverlay, type RouteShape } from '../render/MapRenderer.ts'
@@ -75,12 +74,6 @@ type Props = {
   shot?: { blend: number; bounds: BBox }
 }
 
-/** The lighting clock: local noon while "Force daytime" is on (force-day spec), else `?time=` or the real time. */
-function applyClock(renderer: MapRenderer): void {
-  const preview = typeof location === 'undefined' ? undefined : parseTimeParam(location.search)
-  renderer.setClockOverride(forceDayOn() ? DAYLIGHT_MINUTES : preview)
-}
-
 /**
  * Memoised on purpose: the screen around it re-renders on every keystroke and every clock tick,
  * and the map only needs to follow its own props (callers pass stable callbacks and objects).
@@ -140,7 +133,7 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
     carry.current = undefined
     renderer.onViewChange((box, centre, zoom) => onViewBoxRef.current?.(box, centre, zoom))
     // `?time=19:45` previews the lighting at that local time (screenshots, demo video).
-    applyClock(renderer)
+    if (typeof location !== 'undefined') renderer.setClockOverride(parseTimeParam(location.search))
     renderer.setDecor(decorOn())
     renderer.requestRender()
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(() => renderer.renderNow())
@@ -217,8 +210,6 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
       heroProbe.current = undefined
     }
   }, [heroProbe])
-
-  useEffect(() => subscribeForceDay(() => rendererRef.current && applyClock(rendererRef.current)), [])
 
   useEffect(() => subscribeDecor(() => rendererRef.current?.setDecor(decorOn())), [])
 

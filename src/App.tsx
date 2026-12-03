@@ -238,14 +238,6 @@ export default function App() {
         walker={walkerArt}
         onEnd={endQuest}
         onUseSim={() => runner.switchToSimulation(sim.speed)}
-        onSimSpeed={
-          demo
-            ? undefined
-            : (speed) => {
-                runner.setSimSpeed(speed)
-                setSim((s) => ({ ...s, speed }))
-              }
-        }
         demo={demo}
       />
     )
