@@ -74,3 +74,12 @@
 - [x] N2.4 Fix: `START_WALK_M`, `GHOST_LEAD_M = 2`; `useGhost` re-anchors the plan at the hero's progress when the odometer reaches 3 m
   - _Requirements: G6.8, G6.9_
 - [x] N2.5 `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build`
+
+## Wisp covers the hero when level (task N4)
+
+- [x] N4.1 Spec: G11 (requirements), "Wisp beside the hero" (design)
+- [x] N4.2 Tests first: `ghost/side.test.ts`, `ghost/side.property.test.ts`, `render/ghostOverlay.test.ts` (boxes at gap 0 and 30 m)
+  - _Requirements: G11.1-G11.5_
+- [x] N4.3 Implement: `ghost/side.ts`, `OverlayLayer.ghostPlace` (offset, side state, `boxes()`), hero drawn before Wisp's place is computed
+  - _Requirements: G11.1-G11.6_
+- [x] N4.4 `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build`

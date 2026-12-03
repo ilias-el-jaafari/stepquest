@@ -79,6 +79,21 @@ Root cause (field test, task 94): Wisp's plan and pose were part of the hero's `
 3. THE SYSTEM SHALL keep gem comments, the night scare and the sight lines working while Wisp is behind the hero.
 4. WHEN a Wisp line has started and a non-urgent line (gem comment, sight line, overtake cheer) arrives before the first has shown for its own duration (`GhostLine.ms`), THE SYSTEM SHALL queue the newer line, in order, and show it when the first has ended; no queued line SHALL be dropped. Only an urgent line (the night scare "Boo!") SHALL cut the showing line at once, and it clears the queue. (Root cause: a gem comment called `speak` directly, which cleared the timers and replaced the overtake line after ~0.5 s in the demo.)
 
+### Requirement G11 (task N4): Wisp steps aside when it is level with the hero
+
+**User Story:** As a walker, I want to see my own hero when Wisp walks next to it, so that I can tell which one is me.
+
+Root cause (found checking the build after N2): Wisp now starts level with the hero (G6.8). Its sprite is `GHOST_SCALE` (1.5) times the hero's and is drawn above the ground point with a lift, so while the two are within a few metres it covers the hero's body, costume and hat.
+
+#### Acceptance Criteria
+
+1. WHEN the hero and Wisp are close along the route (|gap| less than `WISP_SIDE_NEAR_M` = 6 m), THE SYSTEM SHALL draw Wisp beside the hero instead of over it: shifted sideways, perpendicular to the route direction at Wisp's place, away from the hero sprite and inside the screen, by about 0.9 × the hero sprite width plus half of Wisp's own width (more only when the route runs diagonally or vertically, up to 1.5 times that, so that the two sprite boxes never touch), so that the whole hero sprite stays visible.
+2. THE SYSTEM SHALL fade the shift smoothly (smoothstep) to zero as |gap| grows from 6 m to `WISP_SIDE_FAR_M` = 14 m, so a ghost far ahead or behind sits exactly on the route.
+3. THE SYSTEM SHALL make the shift a draw offset only: the pace point, the hero's progress, the gap, the chip and the lines SHALL NOT change, and `GHOST_LEAD_M` stays 2 m.
+4. THE SYSTEM SHALL NOT jitter: the shift is a smooth function of the gap and of the route direction (taken over a short stretch of route around Wisp, so a corner turns it gradually). The side is the left of the direction of travel, and it flips only when the screen edge forces it, with hysteresis (it returns only when the preferred side fits with room to spare).
+5. THE SYSTEM SHALL apply the shift to the box the overlay reports for Wisp (the speech bubble anchor and its stepping aside, the glow, any overlap check), so everything stays attached to the sprite you see.
+6. THE SYSTEM SHALL do this in real walks, the simulator and the demo, in every light phase and with reduced motion.
+
 ### Requirement G7: Accessibility
 
 1. THE SYSTEM SHALL keep every line Wisp says readable (Press Start 2P 8 px on a paper bubble with an ink outline, 390 px wide phones included) and SHALL put the same text in an always-present `aria-live="polite"` region, so the visual bubble is decoration.

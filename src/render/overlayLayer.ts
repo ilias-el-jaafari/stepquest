@@ -16,6 +16,7 @@ import { screenX, screenY, type View } from './view.ts'
 import { WalkerMotion } from './walkerMotion.ts'
 import { RouteLine, RouteWalker } from './routeWalker.ts'
 import { ghostAlongM, type PacerPlan } from '../ghost/pacer.ts'
+import { pickSide, sideOffset, sideFade, type Side } from '../ghost/side.ts'
 import { ghostBob, ghostPhase, ghostSprite, type GhostPose } from '../ghost/art.ts'
 
 /** `pending` is a destination the walker has not confirmed yet (routing requirement 18). */
@@ -59,6 +60,10 @@ type TilePts = { x: number; y: number }[]
  */
 type GhostPlace = { sx: number; sy: number; size: number; dx: number; dy: number; left: boolean; reduced: boolean; along: number; totalM: number; pose: GhostPose; box: { x: number; y: number; w: number; h: number } }
 
+/** Wisp is placed beside the hero using the route heading over this many metres either side of it. */
+const SIDE_HEADING_M = 4
+type Box = { x: number; y: number; w: number; h: number }
+
 export class OverlayLayer {
   private route: RouteShape | undefined
   private readonly trail = new FootprintLayer()
@@ -69,6 +74,9 @@ export class OverlayLayer {
   private markers: Markers = {}
   private quest: QuestOverlay | undefined
   private ghost: GhostOverlay | undefined
+  /** Which side of the route Wisp is drawn on while beside the hero: +1 left of travel (G11). */
+  private ghostSide: Side = 1
+  private lastBoxes: { hero: Box; ghost: Box | undefined } | undefined
   private bubble: string | undefined
   private pickups: { point: LatLon; t0: number }[] = []
   private walkerSprites: Record<Facing, Sprite[]> = WALKER
@@ -125,6 +133,11 @@ export class OverlayLayer {
     if (text === this.bubble) return false
     this.bubble = text
     return true
+  }
+
+  /** The hero's and Wisp's sprite boxes (device px) as drawn in the last frame, for hit tests and tests. */
+  boxes(): { hero: Box; ghost: Box | undefined } | undefined {
+    return this.lastBoxes
   }
 
   /** Wisp, or none. Only stored for the next frame: it never touches the hero (ghost-guide G9). */
@@ -279,9 +292,10 @@ export class OverlayLayer {
           ctx.stroke()
         }
         // The ghost is drawn last, over the bubble, and the bubble steps aside from it, so Wisp is never hidden.
-        const ghost = this.ghostPlace(v, spriteScale, now)
         const w = this.drawWalker(ctx, v, player, spriteScale, light, now)
         animating ||= w.animating
+        const ghost = this.ghostPlace(v, spriteScale, now, w.at)
+        this.lastBoxes = { hero: { x: w.at.x - w.at.size / 2, y: w.at.y - w.at.size, w: w.at.size, h: w.at.size }, ghost: ghost?.box }
         if (this.bubble) drawBubble(ctx, this.bubble, w.at, v.dpr, v.w, v.h, ghost?.box)
         // Not `||=`: that would skip the draw while the walker is already animating.
         if (ghost && this.drawGhost(ctx, v, light, now, ghost)) animating = true
@@ -363,19 +377,47 @@ export class OverlayLayer {
   }
 
   /** Where the guide ghost is this frame (device px) and the box it covers; undefined without a ghost or a route line. */
-  private ghostPlace(v: View, spriteScale: number, now: number): GhostPlace | undefined {
+  private ghostPlace(v: View, spriteScale: number, now: number, hero: Anchor): GhostPlace | undefined {
     const g = this.ghost
     const line = this.line
     if (!g || !line) return undefined
     const reduced = prefersReducedMotion()
     const along = ghostAlongM(g.plan, now, line.totalM)
     const at = line.pointAt(along)
-    const sx = screenX(v, at.x)
-    const sy = screenY(v, at.y)
     const size = 16 * spriteScale * GHOST_SCALE
     const bob = ghostBob(now, reduced) * spriteScale
     // Slightly ahead of the ground, as if floating.
     const lift = Math.round(size * 0.12)
+    // Beside the hero while the two are close (G11): a draw offset only, from the gap and the route heading.
+    const gap = (this.heroAlongM(now) ?? this.quest?.alongM ?? Infinity) - along
+    let ox = 0
+    let oy = 0
+    if (sideFade(gap) === 0) this.ghostSide = 1
+    else {
+      const a = line.pointAt(Math.max(0, along - SIDE_HEADING_M))
+      const b = line.pointAt(Math.min(line.totalM, along + SIDE_HEADING_M))
+      let hx = (b.x - a.x) * v.scale
+      let hy = (b.y - a.y) * v.scale
+      if (Math.hypot(hx, hy) < 1e-9) {
+        hx = at.dx
+        hy = at.dy
+      }
+      const input = { gapM: gap, dirX: hx, dirY: hy, side: this.ghostSide, heroSize: hero.size, wispSize: size, lift, bob: spriteScale }
+      const px = screenX(v, at.x)
+      const py = screenY(v, at.y)
+      const fits = (side: Side, slack: number): boolean => {
+        const o = sideOffset({ ...input, side })
+        const x = px + o.x - size / 2
+        const y = py + o.y - size - lift
+        return x >= slack && y >= slack && x + size <= v.w - slack && y + size <= v.h - slack
+      }
+      this.ghostSide = pickSide(this.ghostSide, fits, hero.size / 2)
+      const o = sideOffset({ ...input, side: this.ghostSide })
+      ox = o.x
+      oy = o.y
+    }
+    const sx = screenX(v, at.x) + ox
+    const sy = screenY(v, at.y) + oy
     const dx = Math.round(sx - size / 2)
     const dy = Math.round(sy - size - lift - bob)
     return { sx, sy, size, dx, dy, left: at.dx < 0, reduced, along, totalM: line.totalM, pose: g.pose, box: { x: dx, y: dy, w: size, h: size } }

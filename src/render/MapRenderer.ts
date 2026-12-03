@@ -296,6 +296,11 @@ export class MapRenderer {
     return this.overlay.heroAlongM(now)
   }
 
+  /** The hero's and Wisp's sprite boxes as drawn in the last frame (device px). */
+  spriteBoxes(): ReturnType<OverlayLayer['boxes']> {
+    return this.overlay.boxes()
+  }
+
   /** Wisp, the pacer (kept apart from the hero, ghost-guide G9). */
   setGhost(ghost: GhostOverlay | undefined): void {
     this.overlay.setGhost(ghost)

@@ -29,6 +29,12 @@ Root cause of "Wisp starts with a big lead" (verified in `useGhost`): the real-w
 
 Fix: `started = simulated || (lastFixAt !== undefined && odometer.totalM >= START_WALK_M)`. The odometer needs a move beyond the noise threshold (4 to 30 m by accuracy, then settling), so jitter around a standing point never starts it. On the change to started, `useGhost` replaces the plan with `startPacer(now, pace, { rate, alongM: quest.alongM })`, so the pace point equals the hero's progress plus `GHOST_LEAD_M`; the pacer stays a pure function of the plan and the clock. A resumed quest (odometer already past 3 m) starts at its first fix as before. The warm-up counts pacer time, so it counts from the first steps. The page-hidden and finish pauses are unchanged.
 
+## Wisp beside the hero (task N4, G11)
+
+`ghost/side.ts` (pure): `sideFade(gap)` = `1 − smoothstep(6, 14, |gap|)`; `sideOffset({gapM, dirX, dirY, side, heroSize, wispSize, lift, bob})` returns the draw offset in device px: the unit normal `side × (dy, −dx)` (side +1 = left of travel, screen y down) times `fade × m`. `m` is the shortest shift along the normal that makes Wisp's box (size `W`, drawn `lift` above the ground point, bobbing by up to `bob`) miss the hero's box (size `S`), found over the horizontal and vertical separations plus a small pad; for a route running across the screen it is `(S + W) / 2` plus the pad, which is below the spec's `0.9 S + W / 2`. `pickSide(prev, fits)` keeps the left side unless the shifted box leaves the screen, flips only if the other side fits, and returns to the left side only when it fits with `S / 2` to spare.
+
+`OverlayLayer.ghostPlace` runs after the hero is drawn (it needs the hero's box), takes the direction from the chord of the route 4 m behind to 4 m ahead of Wisp (a corner turns the shift gradually), the gap from `heroAlongM` (the quest's progress when the hero is off the line), applies the offset to `dx`, `dy`, `sx`, `sy` and so to the box, the glow and the bubble's keep-clear box. The side is the only state; it resets to the left when the shift has faded out. `OverlayLayer.boxes()` reports the last frame's hero and Wisp boxes for tests.
+
 ## Hero and ghost are separate (task 94, G9)
 
 `QuestOverlay` holds only the hero (fix, progress, simulator pace, off-route). Wisp goes through `MapView`'s `ghost` prop to `MapRenderer.setGhost` → `OverlayLayer.setGhost`, which only stores it and asks for a frame. `OverlayLayer.setQuest` re-aims the glide (`WalkerMotion.moveTo`) and observes progress only when the fix (player position or progress) really changed, so a re-render, a streamed frame or anything on Wisp's side cannot reset the hero.
@@ -48,6 +54,7 @@ The existing three-screen modal keeps its keys (`onboarding.1..3.*`), now in Wis
 - `ui/useGhost.test.tsx`: status, gem comment, scare once, no clock until 3 m are walked (jitter never starts it), level start, pause at the finish.
 - `ui/GhostHud.test.tsx`: polite live region, quiet warm-up, a line wins and pops.
 - `ui/Onboarding.test.tsx`, `AppOnboarding.test.tsx`: the intro, the stored flag, replay from Settings. `SummaryScreen.test.tsx`: spin, sparkles, caption, reduced motion.
+- `ghost/side.test.ts`, `ghost/side.property.test.ts` (task N4): fade, offset, side choice. `render/ghostOverlay.test.ts` also checks the boxes at gap 0 and 30 m.
 - `render/ghostOverlay.test.ts`: the ghost changes the frame, is deterministic, moves with the clock; the simulated hero keeps its pace on the overlay.
 - `i18n/*`: key parity, placeholders, unused keys and banned phrases cover the new copy.
 - `ghost/pacer.property.test.ts` (task 94): Wisp's place is monotonic in time, clamped to the route and independent of the hero; status thresholds with hysteresis.
