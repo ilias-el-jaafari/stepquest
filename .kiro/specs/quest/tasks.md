@@ -22,6 +22,8 @@ Part of the StepQuest specs; see [../README.md](../README.md). Task numbers are 
   - _Requirements: 6.8_
 - [x] 19. Walk simulator (speed ×1–×120, optional GPS noise and glitches) for testing and the demo video; resumable
   - _Requirements: 6.9_
+- [x] 19b. The Bag box "Demo walk" (checkbox, speed, GPS wobble) is removed; the simulator is offered only as "Simulate instead" when location is denied, with fixed defaults (×20, 5 m noise: `SIM_FALLBACK`). Tests: the Bag and planner offer no simulation; with location denied, "Simulate instead" starts the simulator, which moves and saves; the removed keys are gone from en and es
+  - _Requirements: 6.9_
 - [x] 20. Tests: filter, snapping, collection (order, radius, accuracy), off-route, persistence and resume, finish condition, simulated walk end-to-end on the fixture, geolocation and wake-lock adapters, App flows
 - [x] 21. Screenshots of the HUD mid-route, a pickup and the complete screen in `screenshots/phase2/`
 

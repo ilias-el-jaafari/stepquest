@@ -42,7 +42,6 @@ type Props = {
   /** The planner is folded down to the route line (phones, once a route is ready). */
   folded: boolean
   locate: LocateStatus
-  simulate: boolean
   mapReady: boolean
   fields: NumberFields
   onMode: (mode: RouteMode) => void
@@ -130,7 +129,6 @@ export function PlannerPanel(p: Props) {
         <p className={`route-line ${result?.ok ? 'ok' : 'bad'}`} data-testid="route-line">
           {t('result.short', { km: formatKm(shownRoute.distanceM, locale), steps: formatNumber(shownRoute.steps, locale), n: shownRoute.steps })}
           {!result?.ok && <> · {t('result.title')} ▸</>}
-          {result?.ok && p.simulate && <> · {t('bag.demo')}</>}
         </p>
       )}
       {result?.ok && (

@@ -104,7 +104,6 @@ async function mount(over: Record<string, unknown>, s: Spies, token = 1) {
     onUseSteps: s.onUseSteps,
     folded: false,
     locate: { state: 'idle' as const },
-    simulate: false,
     mapReady: true,
     fields: { ...fields, setSteps: s.setSteps } as NumberFields,
     onMode: s.onMode,

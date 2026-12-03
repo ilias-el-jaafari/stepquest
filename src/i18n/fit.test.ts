@@ -29,10 +29,10 @@ const TABS: PlainKey[] = ['tab.map', 'tab.bag', 'tab.hero', 'tab.settings']
 const TWO_UP: PlainKey[] = ['mode.loop', 'mode.oneway', 'look.boy', 'look.girl']
 /** Every other text button, one per row at full width (they may wrap onto a second line). */
 const WIDE: PlainKey[] = [
-  'action.generate', 'action.planning', 'action.reroll', 'quest.start', 'quest.simulate', 'quest.end', 'quest.useSim', 'summary.back', 'summary.new',
+  'action.generate', 'action.planning', 'action.reroll', 'quest.start', 'quest.end', 'quest.useSim', 'summary.back', 'summary.new',
   'sound.test', 'sound.mute', 'sound.voiceOnly', 'sound.chiptune', 'sound.close', 'onboarding.skip', 'onboarding.back', 'onboarding.next', 'onboarding.start',
   'onboarding.show', 'data.backToDemo', 'loc.use', 'loc.locating', 'planner.edit', 'planner.hide',
-  'safety.pick', 'safety.cancel', 'safety.useNormal', 'info.button', 'info.close', 'bag.demo',
+  'safety.pick', 'safety.cancel', 'safety.useNormal', 'info.button', 'info.close',
 ]
 
 describe.each([

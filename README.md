@@ -15,7 +15,7 @@ Phases 1 to 5 are done except the submission items of task 53 (public repo with 
 - **Start quest!** follows you on the map (dragging the map pauses following; the target button centres on you and follows again). Collect the numbered gems in order (within about 22 m; a bit more when GPS is weak) and reach the flag.
 - **Adaptive rerouting**: if you leave the line but still head for the next gem (within 90° of it, or not getting further from it), the rest of the walk is quietly recalculated from where you are, keeping the remaining step budget (±5 %), the safety weights and the gems still to collect, and avoiding the street you just left. "You left the route" (text and voice) only appears when you walk clearly away for about 60 m; short GPS jumps are ignored.
 - The quest is saved on your device, so a reload or a lost signal resumes where you were.
-- **Simulate walk (demo)** moves the walker along the route by itself at up to 120× speed, with optional GPS noise, for testing and demo videos.
+- **Simulate instead** appears only when location is denied or unavailable: the walker then moves along the route by itself (×20, with some GPS wobble), so you can still preview the quest.
 
 ## Sound
 
@@ -28,7 +28,7 @@ Phases 1 to 5 are done except the submission items of task 53 (public repo with 
 
 ## On your phone
 
-- The map fills the screen; the step goal and the start button sit in a framed panel above a bottom tab bar: **Map** (planner), **Bag** (quest log, where you start, streets to avoid, demo walk), **Hero** (today's steps as a segmented meter, your stride, and your walker's look: boy or girl, with skin, hair, cap, shirt and trousers from small retro palettes; the map walker and the header avatar wear it) and **Settings** (sound, language, help, map data). On wide screens the tab bar becomes a side rail and the active tab shows next to the map.
+- The map fills the screen; the step goal and the start button sit in a framed panel above a bottom tab bar: **Map** (planner), **Bag** (quest log, where you start, streets to avoid), **Hero** (today's steps as a segmented meter, your stride, and your walker's look: boy or girl, with skin, hair, cap, shirt and trousers from small retro palettes; the map walker and the header avatar wear it) and **Settings** (sound, language, help, map data). On wide screens the tab bar becomes a side rail and the active tab shows next to the map.
 - During a quest the map is the screen of a plain handheld console (no brand, no extra buttons). Panels and buttons are 8-bit: notched corners, no rounding, every control at least 48 px to press, a press-down step, a quiet click on the effects channel (volume and mute apply) and a tiny buzz on Android. Menus and sheets move in short steps; with reduced motion they do not move.
 - **Add to Home Screen** opens it full screen like an app (web app manifest, iPhone meta tags, notch and home-indicator safe areas). The pixel icons are rendered from `public/favicon.svg` with `node scripts/build-icons.mjs`.
 - **Steps today** in the header adds up real walks (simulated ones do not count) and resets at midnight.

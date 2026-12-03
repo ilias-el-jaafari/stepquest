@@ -18,9 +18,9 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 4. THE SYSTEM SHALL collect checkpoints only in route order, WHEN the filtered position is within 22 m of the next checkpoint (plus half of any accuracy above 10 m, at most 35 m) OR the walker passes its position along the route while on the route.
 5. WHEN a checkpoint is collected, THE SYSTEM SHALL play a pickup animation and sound, and SHALL show next checkpoint, distance, direction, collected/total, distance walked, steps walked (distance ÷ stride), elapsed time and pace. WHEN the final checkpoint (the flag) is collected, THE SYSTEM SHALL show a "Quest complete" screen with stats.
 6. WHEN the walker is more than 25 m (or 1.5 × accuracy, at most 60 m) from the route for two fixes in a row, or is diverging by heading (requirement 6m), THE SYSTEM SHALL treat the walker as off the route and ask for a new route (requirement 6m); the "you left the route" hint follows requirement 6m.4. (Task N3 changed 40 m to 25 m.)
-7. IF location permission is denied, times out, is unavailable, or the page is not secure, THEN THE SYSTEM SHALL explain it in the user's language and keep the app usable (tap-to-place, simulation).
+7. IF location permission is denied, times out, is unavailable, or the page is not secure, THEN THE SYSTEM SHALL explain it in the user's language and keep the app usable (tap-to-place, the bundled demo map, and "Simulate instead" for a quest on a device without GPS).
 8. THE SYSTEM SHALL save the active quest to local storage and resume it after a reload or lost signal (restoring the same map), and SHALL keep the screen on with the Screen Wake Lock API where supported.
-9. THE SYSTEM SHALL offer a "Simulate walk" mode that moves the walker along the route at a chosen speed with optional GPS noise.
+9. THE SYSTEM SHALL offer a simulated walk only as the fallback when location is unavailable or denied: the quest screen then shows "Simulate instead", which switches the running quest to the simulator at fixed defaults (time scale ×20, 5 m of GPS noise) and shows the "Simulation ×N" badge. THE SYSTEM SHALL NOT offer a way to start a simulated walk from the Bag or the planner (the Bag box "Demo walk" was removed). The simulator itself (`simulate.ts`, `simSource.ts`) stays for the fallback, the `?demo=1` run and the tests.
 
 ### Requirement 6b (review, Nov 2026): A trustworthy quest runner
 
@@ -96,7 +96,7 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 
 ### Requirement 6g (task 84): The hero moves at a steady pace and never steps back
 
-**User Story:** As a walker watching the Bag's "Simulate walk" at ×1, I want the hero to walk at one pace and never step back, so that the test mode looks like a real walk.
+**User Story:** As a walker watching a simulated walk (the "Simulate instead" fallback) at ×1, I want the hero to walk at one pace and never step back, so that the test mode looks like a real walk.
 
 #### Acceptance Criteria
 
@@ -148,7 +148,7 @@ Limit, stated plainly: at 30° off the route the offset grows by half a metre pe
 
 ### Requirement 6h (task 85): Arrival counts only after the route was walked
 
-**User Story:** As a walker on a loop (start = finish) or on an A → B walk whose finish is near the start, I want the quest to end only when I have really walked it, so that "Simulate walk", the demo and real GPS never say "you reached the flag" with 0 steps.
+**User Story:** As a walker on a loop (start = finish) or on an A → B walk whose finish is near the start, I want the quest to end only when I have really walked it, so that the simulated walk, the demo and real GPS never say "you reached the flag" with 0 steps.
 
 #### Acceptance Criteria
 

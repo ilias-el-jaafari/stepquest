@@ -1318,14 +1318,6 @@ button.hud-msg.sound-resume {
   margin-top: 8px;
 }
 
-.planner .quest-start {
-  margin-top: 6px;
-}
-
-.planner .quest-start .check {
-  font-size: 8px;
-}
-
 /* Tab bar: navy, pixel icons, the selected tab on a highlighted tile. */
 .tabbar {
   flex: none;

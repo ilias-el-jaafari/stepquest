@@ -191,12 +191,12 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
 
   /** Switch a running quest to the simulator (e.g. after permission was denied). */
   const switchToSimulation = useCallback(
-    (timeScale = 20) => {
+    (timeScale = 20, noiseM = 5) => {
       const session = sessionRef.current
       const q = session?.state
       if (!session || !q) return
       audioEngine().unlock()
-      const next: QuestState = { ...q, simulated: true, sim: { timeScale, noiseM: 0 }, startedAt: q.lastFixAt === undefined ? Date.now() : q.startedAt }
+      const next: QuestState = { ...q, simulated: true, sim: { timeScale, noiseM }, startedAt: q.lastFixAt === undefined ? Date.now() : q.startedAt }
       session.replace(next)
       setQuest(session.state)
       startTracking(session.state)

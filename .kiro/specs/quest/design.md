@@ -2,6 +2,10 @@
 
 Part of the StepQuest specs; see [../README.md](../README.md). See also: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voice-audio](../voice-audio/requirements.md) (callouts), [retro-ui](../retro-ui/requirements.md).
 
+## Simulation only as a fallback
+
+The Bag no longer has a "Demo walk" box and `App` holds no simulation state. `startQuest` creates a real quest (`simulated` only in the `?demo=1` run). When the location error is `denied`, `QuestScreen` shows "Simulate instead", which calls `useQuestRunner.switchToSimulation(SIM_FALLBACK.timeScale, SIM_FALLBACK.noiseM)` (×20, 5 m noise, in `src/app/constants.ts`). `simulate.ts` and `simSource.ts` stay for that switch, the demo run and the tests.
+
 ## Active quest (Phase 2)
 
 ```mermaid

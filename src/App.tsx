@@ -21,7 +21,7 @@ import { deviceVibrate, installPressFeedback } from './ui/pressFeedback.ts'
 import { useQuestRunner } from './ui/useQuestRunner.ts'
 import { clampSteps, saveSettings } from './ui/settings.ts'
 import { AppHeader } from './ui/AppHeader.tsx'
-import { BagContent, type SimOptions } from './ui/BagSheet.tsx'
+import { BagContent } from './ui/BagSheet.tsx'
 import { HeroContent } from './ui/HeroSheet.tsx'
 import { DestPick } from './ui/DestPick.tsx'
 import { MapBanners } from './ui/MapBanners.tsx'
@@ -34,6 +34,7 @@ import { DEMO_QUEST_ID, DEMO_SETTINGS, DEMO_TICK_MS, demoTimeScale, parseDemo } 
 import { demoAppState } from './app/appState.ts'
 import { useDemoRun } from './app/useDemoRun.ts'
 import { useOnline } from './app/useOnline.ts'
+import { SIM_FALLBACK } from './app/constants.ts'
 import { useAppState } from './app/useAppState.ts'
 import { useArea } from './app/useArea.ts'
 import { useNumberFields } from './app/useNumberFields.ts'
@@ -53,7 +54,6 @@ export default function App() {
   const { settings } = state
   const today = useToday()
   const online = useOnline()
-  const [sim, setSim] = useState<SimOptions>({ simulate: false, speed: 20, noise: true })
   const mapWrap = useRef<HTMLElement>(null)
 
   const getSettings = useCallback(() => latest.current.settings, [latest])
@@ -176,7 +176,7 @@ export default function App() {
     runner.begin(
       createQuest(
         { mode: r.mode, points: r.points, distanceM: r.distanceM, steps: r.steps, targetSteps: questGoalSteps(r), checkpoints: r.checkpoints },
-        { strideM: s.settings.strideM, area, id: demoRun ? DEMO_QUEST_ID : undefined, simulated: demo || sim.simulate, now: Date.now(), sim: demoRun ? { timeScale: demoTimeScale(demoRun.distanceM), noiseM: 0, tickMs: DEMO_TICK_MS } : sim.simulate ? { timeScale: sim.speed, noiseM: sim.noise ? 5 : 0 } : undefined },
+        { strideM: s.settings.strideM, area, id: demoRun ? DEMO_QUEST_ID : undefined, simulated: demo, now: Date.now(), sim: demoRun ? { timeScale: demoTimeScale(demoRun.distanceM), noiseM: 0, tickMs: DEMO_TICK_MS } : undefined },
       ),
       false,
       // The demo starts without a tap: sound waits for the first one (autoplay rules).
@@ -237,7 +237,7 @@ export default function App() {
         resumed={state.resumed}
         walker={walkerArt}
         onEnd={endQuest}
-        onUseSim={() => runner.switchToSimulation(sim.speed)}
+        onUseSim={() => runner.switchToSimulation(SIM_FALLBACK.timeScale, SIM_FALLBACK.noiseM)}
         demo={demo}
       />
     )
@@ -339,7 +339,6 @@ export default function App() {
               onUseSteps={onUseSteps}
               folded={plannerFolded}
               locate={state.locate}
-              simulate={sim.simulate}
               mapReady={!!world}
               fields={fields}
               onMode={(mode) => dispatch({ type: 'mode', mode })}
@@ -355,7 +354,6 @@ export default function App() {
               result={result}
               safePlan={state.safePlan}
               usingNormal={state.usingNormal}
-              sim={sim}
               mode={settings.mode}
               start={start}
               end={end}
@@ -367,7 +365,6 @@ export default function App() {
               pickNote={state.pickNote}
               onUseSteps={onUseSteps}
               onUseNormal={() => dispatch({ type: 'useNormal' })}
-              onSim={(patch) => setSim((s) => ({ ...s, ...patch }))}
               onLocate={onLocate}
               onResetPoints={() => dispatch({ type: 'resetPoints' })}
               onAvoid={(name) => dispatch({ type: 'avoid', list: addAvoid(latest.current.avoid, name) })}

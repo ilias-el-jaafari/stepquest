@@ -1,4 +1,3 @@
-import { SIM_SPEEDS } from '../app/constants.ts'
 import type { LocateStatus } from '../app/appState.ts'
 import type { LatLon } from '../geo/geo.ts'
 import { formatCoord } from '../geo/coords.ts'
@@ -10,13 +9,10 @@ import { LocateMessage } from './LocateMessage.tsx'
 import { ResultBox } from './ResultBox.tsx'
 import { SafetyNotice } from './SafetyNotice.tsx'
 
-export type SimOptions = { simulate: boolean; speed: number; noise: boolean }
-
 type Props = {
   result: PlanResult | undefined
   safePlan: SafePlan | undefined
   usingNormal: boolean
-  sim: SimOptions
   mode: RouteMode
   start: LatLon
   end: LatLon | undefined
@@ -28,7 +24,6 @@ type Props = {
   pickNote: { ok: boolean; name?: string } | undefined
   onUseSteps: (steps: number) => void
   onUseNormal: () => void
-  onSim: (patch: Partial<SimOptions>) => void
   onLocate: () => void
   onResetPoints: () => void
   onAvoid: (name: string) => void
@@ -36,7 +31,7 @@ type Props = {
   onPick: (on: boolean) => void
 }
 
-/** Bag tab: the quest log, the demo (simulated walk) options, the start point and the streets to avoid. */
+/** Bag tab: the quest log, the start point and the streets to avoid. */
 export function BagContent(p: Props) {
   const { t } = useI18n()
   const locating = p.locate.state === 'locating' || p.locate.state === 'loadingArea'
@@ -44,32 +39,6 @@ export function BagContent(p: Props) {
     <>
       <ResultBox result={p.result} onUseSteps={p.onUseSteps} />
       {p.safePlan && p.result && <SafetyNotice plan={p.safePlan} usingNormal={p.usingNormal} onUseNormal={p.onUseNormal} />}
-      <div className="box quest-start">
-        <h2 className="box-title">{t('bag.demo')}</h2>
-        <p className="hint">{t('quest.simulateHint')}</p>
-        <label className="check">
-          <input type="checkbox" checked={p.sim.simulate} onChange={(e) => p.onSim({ simulate: e.target.checked })} />
-          <span>{t('quest.simulate')}</span>
-        </label>
-        {p.sim.simulate && (
-          <div className="sim-options">
-            <label className="field inline">
-              <span className="hint">{t('quest.simSpeed')}</span>
-              <select value={p.sim.speed} onChange={(e) => p.onSim({ speed: Number(e.target.value) })} aria-label={t('quest.simSpeed')}>
-                {SIM_SPEEDS.map((x) => (
-                  <option key={x} value={x}>
-                    {t('quest.simSpeedValue', { x })}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={p.sim.noise} onChange={(e) => p.onSim({ noise: e.target.checked })} />
-              <span>{t('quest.simNoise')}</span>
-            </label>
-          </div>
-        )}
-      </div>
       <div className="box">
         <h2 className="box-title">{t('bag.start')}</h2>
         <p className="hint">{t(p.mode === 'loop' ? 'mode.loopHint' : 'mode.onewayHint')}</p>
