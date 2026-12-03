@@ -18,6 +18,8 @@ import type { LodLayer } from '../lod/layer.ts'
 import { attachMapInput } from './mapInput.ts'
 import { planStack, type StackId } from './mapStack.ts'
 
+const PIN_INSET = { top: 96, right: 72, bottom: 104, left: 24 }
+
 type Props = {
   /** The map: one extract's grid, or a streamed world that grows (it is never replaced while it grows). */
   map: TileGrid | MapSource
@@ -28,6 +30,9 @@ type Props = {
   focusKey: string
   /** A tap on the map: the point and the zoom it was made at (the reach of a street snap depends on it). */
   onTap: (p: LatLon, zoom: number) => void
+  /** A long-press on the map (routing requirement 18); it and the context-menu guard are on only while `longPress` is set. */
+  onLongPress?: (p: LatLon, zoom: number) => void
+  longPress?: boolean
   /** The level-of-detail layer around the hero; absent when it is off. */
   lod?: LodLayer
   /** The sights along the route (landmarks spec); drawn as buildings, with names at quest zoom. */
@@ -73,7 +78,7 @@ type Props = {
  * Memoised on purpose: the screen around it re-renders on every keystroke and every clock tick,
  * and the map only needs to follow its own props (callers pass stable callbacks and objects).
  */
-export const MapView = memo(function MapView({ map, route, markers, focus, focusKey, onTap, lod, roam, home, quest, ghost, heroProbe, follow, pickup, onUserPan, avoided, sights, onLocate, locating, onView, bubble, bottomReserve, onViewBox, load, clockAt, shot }: Props) {
+export const MapView = memo(function MapView({ map, route, markers, focus, focusKey, onTap, onLongPress, longPress, lod, roam, home, quest, ghost, heroProbe, follow, pickup, onUserPan, avoided, sights, onLocate, locating, onView, bubble, bottomReserve, onViewBox, load, clockAt, shot }: Props) {
   const { t } = useI18n()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const mapRef = useRef<HTMLDivElement>(null)
@@ -81,6 +86,8 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
   const [moreOpen, setMoreOpen] = useState(false)
   const rendererRef = useRef<MapRenderer | undefined>(undefined)
   const onTapRef = useRef(onTap)
+  const onLongPressRef = useRef(onLongPress)
+  const longPressRef = useRef(longPress)
   const focusRef = useRef(focus)
   const onUserPanRef = useRef(onUserPan)
   const onViewRef = useRef(onView)
@@ -103,6 +110,8 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
 
   useEffect(() => {
     onTapRef.current = onTap
+    onLongPressRef.current = onLongPress
+    longPressRef.current = longPress
     focusRef.current = focus
     onUserPanRef.current = onUserPan
     onViewRef.current = onView
@@ -128,6 +137,8 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
 
     const detach = attachMapInput(canvas, renderer, () => ({
       tap: (p) => onTapRef.current(p, renderer.zoom),
+      longPress: (p) => onLongPressRef.current?.(p, renderer.zoom),
+      longPressOn: () => Boolean(longPressRef.current && onLongPressRef.current),
       userPan: () => onUserPanRef.current?.(),
       view: (c) => onViewRef.current?.(c),
     }))
@@ -161,6 +172,12 @@ export const MapView = memo(function MapView({ map, route, markers, focus, focus
   useEffect(() => {
     rendererRef.current?.setMarkers(markers)
   }, [markers, map, frame])
+
+  // A pending pin never sits under the banner (top), the pin bar (bottom) or the map buttons (right).
+  const pending = markers.pending
+  useEffect(() => {
+    if (pending) rendererRef.current?.revealPoint(pending, PIN_INSET)
+  }, [pending, map, frame])
 
   useEffect(() => {
     rendererRef.current?.setSights(sights ?? [])

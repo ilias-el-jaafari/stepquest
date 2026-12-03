@@ -12,6 +12,8 @@ type Props = {
   /** Straight-line metres from the start to the finish (requirement 26.9). */
   finishM?: number
   askHere: boolean
+  /** Destination picking is on screen (banner or pin bar): its pieces take the finish note's place (routing requirement 18). */
+  destActive?: boolean
   onCancelPick: () => void
   onLocate: () => void
   onDismissAsk: () => void
@@ -21,13 +23,13 @@ type Props = {
 export function MapBanners(p: Props) {
   const { t, locale } = useI18n()
   const pickBanner = p.picking || p.noStreet
-  const areaBanner = !p.picking && !p.noStreet && (p.loading !== undefined || p.askHere)
+  const areaBanner = !p.picking && !p.noStreet && !p.destActive && (p.loading !== undefined || p.askHere)
   const km = p.finishM === undefined ? undefined : formatKmShort(p.finishM, locale)
   const street = p.finish?.name ? t('map.finish', { name: p.finish.name }) : t('map.finishStreet')
   const finishText = p.finish?.none ? t('map.finishNone') : km ? t('map.finishAt', { text: street, km }) : street
   return (
     <>
-      {p.finish && !pickBanner && !areaBanner && (
+      {p.finish && !pickBanner && !areaBanner && !p.destActive && (
         <div className="map-banner finish-note" role="status" data-testid="finish-note" data-finish-m={p.finishM === undefined ? undefined : Math.round(p.finishM)}>
           <span>{finishText}</span>
         </div>

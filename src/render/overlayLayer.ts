@@ -10,7 +10,7 @@ import type { LightingLayer } from './lightingLayer.ts'
 import { WALKER_RGB } from './lights.ts'
 import { P } from './palette.ts'
 import { routeCells, smoothPolyline } from './routePath.ts'
-import { CHECKPOINT, FINISH_FLAG, facingFrom, paintSprite, START_MAT, walkFrame, WALKER, type Facing, type Sprite } from './sprites.ts'
+import { CHECKPOINT, FINISH_FLAG, PENDING_PIN, facingFrom, paintSprite, START_MAT, walkFrame, WALKER, type Facing, type Sprite } from './sprites.ts'
 import { artUnit, drawAvoided } from './streetMarks.ts'
 import { screenX, screenY, type View } from './view.ts'
 import { WalkerMotion } from './walkerMotion.ts'
@@ -18,7 +18,8 @@ import { RouteLine, RouteWalker } from './routeWalker.ts'
 import { ghostAlongM, type PacerPlan } from '../ghost/pacer.ts'
 import { ghostBob, ghostPhase, ghostSprite, type GhostPose } from '../ghost/art.ts'
 
-export type Markers = { start?: LatLon; end?: LatLon }
+/** `pending` is a destination the walker has not confirmed yet (routing requirement 18). */
+export type Markers = { start?: LatLon; end?: LatLon; pending?: LatLon }
 
 /** The parts of a route the renderer draws (planner routes and saved quests both fit). */
 export type RouteShape = Pick<Route, 'points' | 'checkpoints'>
@@ -293,6 +294,25 @@ export class OverlayLayer {
         animating ||= w.animating
         if (this.bubble) drawBubble(ctx, this.bubble, w.at, v.dpr, v.w, v.h)
       }
+    }
+
+    // The pending destination, over the route and the flag: a pulsing ring on its street spot, then the pin.
+    const pending = this.markers.pending
+    if (pending) {
+      const t = this.grid.toTileXY(pending)
+      const sx = Math.round(screenX(v, t.x))
+      const sy = Math.round(screenY(v, t.y))
+      const phase = Math.floor(now / 250) % 4
+      const unit = Math.max(1, Math.round(spriteScale))
+      const r = (4 + phase * 2) * unit
+      ctx.lineWidth = unit * 2
+      ctx.strokeStyle = P.ink
+      ctx.strokeRect(sx - r - unit, sy - r - unit, (r + unit) * 2, (r + unit) * 2)
+      ctx.lineWidth = unit
+      ctx.strokeStyle = '#ffd84a'
+      ctx.strokeRect(sx - r, sy - r, r * 2, r * 2)
+      drawSprite(PENDING_PIN, pending, 0.8)
+      animating = true
     }
 
     // Pickup animation: the gem jumps up and bursts into stepped sparkles.

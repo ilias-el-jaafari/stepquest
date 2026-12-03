@@ -29,6 +29,9 @@ export type PlanError = 'streets' | 'timeout' | 'failed'
 
 export type MapStatus = 'loading' | 'ready' | 'failed'
 
+/** A pending destination: the point (snapped to a street when one is known) and the snap answer, as `finishNote` keeps it. */
+export type DestPin = { p: LatLon; street?: { name?: string; none?: boolean } }
+
 /**
  * Everything the planning screens remember, as plain data. The loaded map (`World`) is big and
  * not serialisable, so it lives next to this state, not in it.
@@ -53,6 +56,10 @@ export type AppState = {
   pickNote: { ok: boolean; name?: string } | undefined
   /** The street the A → B finish was snapped to (requirement 25.7); valid while `end` is still `at`. */
   finishNote: { name?: string; /** No walkable street within reach of the tap (map-rendering 26.8). */ none?: boolean; at: LatLon } | undefined
+  /** Destination-pick mode: the banner is up and the planner sheet is collapsed (routing requirement 18.1). */
+  pickingDest: boolean
+  /** A destination pin the walker has not confirmed yet: not the finish until `destConfirm` (requirement 18.5). */
+  pin: DestPin | undefined
   isDemo: boolean
   liveBox: BBox | undefined
   askHere: boolean
@@ -72,6 +79,13 @@ export type AppAction =
   | { type: 'avoid'; list: readonly string[] }
   /** The A → B finish: a tap on the map (snapped to a street) or a chosen search result. The start is never set this way (routing requirement 17). */
   | { type: 'finish'; p: LatLon; street?: { name?: string; none?: boolean } }
+  /** Destination-pick mode on (the banner, the planner collapsed) or off (routing requirement 18). */
+  | { type: 'destPickMode'; on: boolean }
+  /** A tap or long-press on the map in A → B drops, or moves, the pending pin. */
+  | { type: 'destPin'; p: LatLon; street?: { name?: string; none?: boolean } }
+  /** "Go here": the pending pin becomes the finish, as a chosen search result does. */
+  | { type: 'destConfirm' }
+  | { type: 'destCancel' }
   | { type: 'pickStreet'; name: string | undefined }
   | { type: 'pickMode'; on: boolean }
   | { type: 'pickCancel' }
@@ -112,6 +126,8 @@ export function initialAppState(): AppState {
     usingNormal: false,
     plan: { status: 'idle', token: 0, seed: 0 },
     plannerOpen: false,
+    pickingDest: false,
+    pin: undefined,
     pickingAvoid: false,
     pickNote: undefined,
     finishNote: undefined,
@@ -136,6 +152,9 @@ function clearPlan(s: AppState): AppState {
   }
 }
 
+/** Destination-pick mode and the pending pin, both forgotten (requirement 18.5). */
+const noDest = { pickingDest: false, pin: undefined } as const
+
 const sameSettings = (a: Settings, b: Settings) => a.mode === b.mode && a.targetSteps === b.targetSteps && a.strideM === b.strideM
 
 /** A finish that no walk of the goal's length could reach from `start` is forgotten (requirement 12.7). */
@@ -147,7 +166,8 @@ const isDemoEnd = (end: LatLon | undefined) => !!end && end.lat === DEMO_AREA.de
 export function appReducer(s: AppState, a: AppAction): AppState {
   switch (a.type) {
     case 'tab':
-      return s.tab === a.tab ? s : { ...s, tab: a.tab }
+      if (s.tab === a.tab) return s
+      return a.tab === 'map' ? { ...s, tab: a.tab } : { ...s, tab: a.tab, ...noDest }
     case 'intro':
       return s.intro === a.open ? s : { ...s, intro: a.open }
     case 'settings': {
@@ -156,24 +176,38 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     }
     case 'mode': {
       if (a.mode === s.settings.mode) return s
-      return clearPlan({ ...s, settings: { ...s.settings, mode: a.mode } })
+      return clearPlan({ ...s, ...noDest, settings: { ...s.settings, mode: a.mode } })
     }
     case 'avoid':
       return clearPlan({ ...s, avoid: a.list })
     case 'finish':
-      return clearPlan({ ...s, end: a.p, finishNote: a.street ? { ...a.street, at: a.p } : undefined })
+      // Any way of setting the finish forgets a pending pin (requirement 18.5).
+      return clearPlan({ ...s, ...noDest, end: a.p, finishNote: a.street ? { ...a.street, at: a.p } : undefined })
+    case 'destPickMode':
+      if (!a.on) return s.pickingDest || s.pin ? { ...s, ...noDest } : s
+      if (s.settings.mode !== 'oneway') return s
+      return { ...s, pickingDest: true, pickingAvoid: false, pickNote: undefined, tab: 'map' }
+    case 'destPin':
+      if (s.settings.mode !== 'oneway' || s.pickingAvoid) return s
+      return { ...s, pin: { p: a.p, ...(a.street ? { street: a.street } : {}) } }
+    case 'destConfirm':
+      // A point with no walkable street cannot be the finish.
+      if (!s.pin || s.pin.street?.none) return s
+      return appReducer(s, { type: 'finish', p: s.pin.p, street: s.pin.street })
+    case 'destCancel':
+      return s.pickingDest || s.pin ? { ...s, ...noDest } : s
     case 'pickStreet': {
       if (!a.name) return { ...s, pickNote: { ok: false } }
       return clearPlan({ ...s, pickNote: { ok: true, name: a.name }, pickingAvoid: false, tab: 'bag', avoid: addAvoid(s.avoid, a.name) })
     }
     case 'pickMode':
-      return { ...s, pickingAvoid: a.on, pickNote: undefined, tab: a.on ? 'map' : s.tab }
+      return { ...s, ...(a.on ? noDest : {}), pickingAvoid: a.on, pickNote: undefined, tab: a.on ? 'map' : s.tab }
     case 'pickCancel':
       return { ...s, pickingAvoid: false, pickNote: undefined, tab: 'bag' }
     case 'planStart':
       // One request at a time: a second press while one is out does nothing.
       if (s.plan.status === 'running') return s
-      return { ...s, plan: { status: 'running', token: a.token, seed: a.seed, phase: 'route' } }
+      return { ...s, ...noDest, plan: { status: 'running', token: a.token, seed: a.seed, phase: 'route' } }
     case 'planProgress':
       if (a.token !== s.plan.token || s.plan.status !== 'running') return s
       return { ...s, plan: { ...s.plan, phase: a.phase, progress: a.progress } }
@@ -212,6 +246,6 @@ export function appReducer(s: AppState, a: AppAction): AppState {
     case 'resumeFailed':
       return { ...s, resumeFailed: true }
     case 'questStarted':
-      return s.resumed ? { ...s, resumed: false } : s
+      return s.resumed || s.pin || s.pickingDest ? { ...s, ...noDest, resumed: false } : s
   }
 }

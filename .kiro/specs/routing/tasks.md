@@ -118,3 +118,15 @@ Each bug task starts with a failing regression test (fixture-based, Benicalap, n
   - [ ] L1.5 Service worker pin test, README and submission texts, shots `L1-*`, perf once
     - _Requirements: 17.12, 17.13_
 
+
+- [x] N1 Pick the destination on the map, next to the search (requirement 18; field test on an iPhone)
+  - [x] N1.1 Specs: requirement 18 with the root cause, design "Pick the destination on the map" (this task, before code)
+    - _Requirements: 18.1 to 18.11_
+  - [x] N1.2 Reducer: `pickingDest`, `pin`, `destPickMode`, `destPin`, `destConfirm`, `destCancel` and the forgetting rules, with tests (confirm equals a chosen search result)
+    - _Requirements: 18.2, 18.4, 18.5, 18.7_
+  - [x] N1.3 Gestures: long-press with the slop, click swallowed, contextmenu and callout off; fake-timer tests and the fast-check property
+    - _Requirements: 18.2, 18.3, 18.9_
+  - [x] N1.4 UI: "Pick on map" button and hint, banner, pin bar, Escape/Enter, collapsed planner, pending-pin sprite and `revealPoint`; EN/ES copy and parity
+    - _Requirements: 18.1, 18.4, 18.6, 18.8, 18.11_
+  - [x] N1.5 App wiring (`dropPin`, confirm plans at once), Loop ignores both, tests that encoded the instant set changed to tap then confirm
+    - _Requirements: 18.2, 18.4, 18.7, 18.10_

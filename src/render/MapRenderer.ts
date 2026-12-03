@@ -304,7 +304,7 @@ export class MapRenderer {
 
   setMarkers(markers: Markers): void {
     this.overlay.setMarkers(markers)
-    this.markerTiles = [markers.start, markers.end].filter((p): p is LatLon => p !== undefined).map((p) => this.grid.toTileXY(p))
+    this.markerTiles = [markers.start, markers.end, markers.pending].filter((p): p is LatLon => p !== undefined).map((p) => this.grid.toTileXY(p))
     this.updateKeepOut()
     this.requestRender()
   }
@@ -409,6 +409,24 @@ export class MapRenderer {
     this.syncSize()
     this.camera.panBy(dxCss, dyCss)
     this.requestRender()
+  }
+
+  /**
+   * Move the camera just enough that `p` is at least `inset` px from each edge (top, right, bottom,
+   * left), so a pin never sits under a banner, a bar or the map buttons. Nothing moves when it fits,
+   * or when the view is too small to leave a free area.
+   */
+  revealPoint(p: LatLon, inset: { top: number; right: number; bottom: number; left: number }): void {
+    this.syncSize()
+    const t = this.grid.toTileXY(p)
+    const s = this.camera.tileToScreen(t.x, t.y)
+    const w = this.cssWidth
+    const h = this.cssHeight
+    let dx = 0
+    let dy = 0
+    if (w > inset.left + inset.right) dx = s.x < inset.left ? inset.left - s.x : s.x > w - inset.right ? w - inset.right - s.x : 0
+    if (h > inset.top + inset.bottom) dy = s.y < inset.top ? inset.top - s.y : s.y > h - inset.bottom ? h - inset.bottom - s.y : 0
+    if (dx !== 0 || dy !== 0) this.panBy(dx, dy)
   }
 
   screenToTile(sx: number, sy: number): Pt {

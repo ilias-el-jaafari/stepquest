@@ -115,6 +115,29 @@ export const CHECKPOINT: Sprite = {
   colors: { k: '#1b1a2e', Y: '#ffd84a', W: '#fffbe0', O: '#e88a2a', g: '#9fd8ff', G: '#4a8ff0' },
 }
 
+/** The pending destination: a gold map pin with a ring, apart from the checkered finish flag (routing requirement 18.6). */
+export const PENDING_PIN: Sprite = {
+  rows: [
+    '................',
+    '.....kkkkkk.....',
+    '....kYYYYYYk....',
+    '...kYYWWYYYOk...',
+    '...kYWWYYYYOk...',
+    '...kYYYkkYYOk...',
+    '...kYYYkkYYOk...',
+    '...kYYYYYYOOk...',
+    '....kYYYYOOk....',
+    '....kOYYYOOk....',
+    '.....kOYYOk.....',
+    '......kOOk......',
+    '.......kk.......',
+    '................',
+    '................',
+    '................',
+  ],
+  colors: { k: '#1b1a2e', Y: '#ffd84a', W: '#fffbe0', O: '#e88a2a' },
+}
+
 export const FINISH_FLAG: Sprite = {
   rows: [
     '................',

@@ -27,6 +27,7 @@ type Props = {
   finish: LatLon | undefined
   search: DestinationSearch
   onChoose: (s: Suggestion) => void
+  onPickMap: () => void
   result: PlanResult | undefined
   planning: boolean
   planFailed: boolean
@@ -86,7 +87,7 @@ export function PlannerPanel(p: Props) {
             ))}
           </div>
         </div>
-        {settings.mode === 'oneway' && <DestinationField search={p.search} finish={p.finish} onChoose={p.onChoose} />}
+        {settings.mode === 'oneway' && <DestinationField search={p.search} finish={p.finish} onChoose={p.onChoose} onPickMap={p.onPickMap} />}
         <label className="field">
           <span className="box-title">{t('target.label')}</span>
           <span className="input-row">

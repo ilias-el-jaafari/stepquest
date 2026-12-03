@@ -260,3 +260,19 @@ Search design (pure core, thin UI):
 - No CSP exists in `index.html`; nothing to widen. `sw.template.js` returns early for cross-origin requests, so Photon is never cached by the service worker; a test pins that.
 - Tests use a mocked `fetch` and fake timers.
 
+
+## Pick the destination on the map (task N1)
+
+Root cause: see requirement 18. The tap was there (`App.tsx` `onTap` dispatched `finish`), but nothing told the walker, the planner sheet covered the map, the first touch changed the finish for good and a long-press did nothing.
+
+Decision: a pending pin the walker reviews, then confirms. Alternatives: (a) keep the instant set and only add a button (rejected: an accidental touch still moves the finish and clears the plan); (b) a modal "set finish here?" dialog (rejected: it covers the map the walker is looking at); (c) a pin plus a small bar (chosen: the map stays visible, a second tap moves the pin, one press confirms).
+
+State (`appState.ts`): `pickingDest: boolean` (the banner is up and the planner sheet is collapsed) and `pin: { p, street? } | undefined` (the pending pin, with the snap answer as `finishNote` has). Actions: `destPickMode { on }`, `destPin { p, street }` (only in A → B and not while picking an avoid street), `destConfirm` and `destCancel`. `destConfirm` is the `finish` action applied to the pin (so it is the same state as a chosen search result); `finish` itself clears `pin` and `pickingDest`, so any other way of setting the finish forgets the pin. `tab` (away from Map), `mode`, `planStart`, `questStarted` and `pickMode` (avoid picker on) clear both. A pin whose street is `none` cannot be confirmed (`destConfirm` returns the state unchanged).
+
+Gestures (`render/gestures.ts`, `ui/mapInput.ts`): `LONG_PRESS_MS = 500`. On the first pointer down the input arms a timer when the handlers say long-press is on (`longPressOn()`). The timer is cleared when the travel counter passes the tap slop (the same counter that starts a pan), when a second pointer arrives, and on release or cancel. When it fires it calls `longPress(point)`, marks the gesture as consumed (later moves do not pan, the release does not tap or glide) and arms a one-shot capture-phase `click` swallow. While long-press is on the `contextmenu` event on the canvas is prevented; `.map-canvas` gets `user-select: none` and `-webkit-touch-callout: none`. `touch-action: none` is already set, so Safari gives all pointer events to the page.
+
+App (`App.tsx`): one `dropPin(p, zoom)` handles tap and long-press: Loop does nothing, the avoid picker keeps its tap, A → B snaps (`snapAnswer`) and dispatches `destPin`. `onChoose` and the confirm button share the "set the finish and plan" path.
+
+UI: `DestinationField` gets the "Pick on map" button (icon `pin` in `PixelIcons`) and the hint line; `ui/DestPick.tsx` holds the banner (top, like the avoid-street banner) and the pin bar (bottom of the map, above the bottom navigation) and the Escape/Enter keys. The planner sheet gets the class `collapsed` while `pickingDest` (phones: `display: none`, so the map takes the room; wide screens keep the side panel). The renderer draws `markers.pending` with its own sprite and a pulsing outline and calls `revealPoint` so the pin is never under the banner, the bar or the map buttons.
+
+Testing: reducer, component, gesture (fake timers; fast-check: any path that travels beyond the slop never picks) and App tests, listed in the tasks.

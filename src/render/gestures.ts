@@ -115,3 +115,8 @@ export class TapPairer {
 
 /** Pixels moved per arrow key press. */
 export const KEY_PAN_PX = 64
+
+/** A finger or the mouse held still this long (ms) is a long-press (routing requirement 18.3). */
+export const LONG_PRESS_MS = 500
+/** Travel (px, summed over the moves) that ends a tap and a long-press and starts a pan. */
+export const TAP_SLOP_PX = 8

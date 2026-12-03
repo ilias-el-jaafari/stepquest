@@ -23,6 +23,7 @@ import { clampSteps, saveSettings } from './ui/settings.ts'
 import { AppHeader } from './ui/AppHeader.tsx'
 import { BagContent, type SimOptions } from './ui/BagSheet.tsx'
 import { HeroContent } from './ui/HeroSheet.tsx'
+import { DestPick } from './ui/DestPick.tsx'
 import { MapBanners } from './ui/MapBanners.tsx'
 import { PixelSvg } from './ui/PixelIcons.tsx'
 import { ghostSprite } from './ghost/art.ts'
@@ -116,26 +117,34 @@ export default function App() {
   const avoidedLines = useMemo(() => (world ? avoidedPolylines(world.data, state.avoid) : []), [world, state.avoid])
 
   const snapAnswer = lod.snapAnswer
-  const onTap = useCallback(
+  /** A tap or a long-press in A → B drops the pending pin on the street under it (routing requirement 18.2). Nothing is the finish until "Go here". */
+  const dropPin = useCallback(
     (p: LatLon, zoom: number) => {
+      // The start is where the player is (routing requirement 17): the map only ever sets the A → B finish. Loop ignores it.
       const s = latest.current
-      if (s.pickingAvoid) return dispatch({ type: 'pickStreet', name: world ? nearestStreet(world.data, p) : undefined })
-      // The start is where the player is (routing requirement 17): a tap only ever sets the A → B finish.
-      if (s.settings.mode !== 'oneway') return
-      // The finish snaps to the street under the tap, at any zoom (requirement 25.7).
+      if (s.settings.mode !== 'oneway' || s.pickingAvoid) return
+      // The pin snaps to the street under the tap, at any zoom (map-rendering requirement 25.7).
       const hit = snapAnswer(p, zoom, world?.grid.metresPerTile ?? 5)
-      if (hit.state === 'street') return dispatch({ type: 'finish', p: hit.snap.point, street: { name: hit.snap.name } })
+      if (hit.state === 'street') return dispatch({ type: 'destPin', p: hit.snap.point, street: { name: hit.snap.name } })
       // Every tile in reach is loaded and none holds a walkable street: say so now, not after planning (requirement 26.8).
-      if (hit.state === 'none') return dispatch({ type: 'finish', p, street: { none: true } })
-      dispatch({ type: 'finish', p })
+      if (hit.state === 'none') return dispatch({ type: 'destPin', p, street: { none: true } })
+      dispatch({ type: 'destPin', p })
     },
     [latest, dispatch, world, snapAnswer],
+  )
+  const onTap = useCallback(
+    (p: LatLon, zoom: number) => {
+      if (latest.current.pickingAvoid) return dispatch({ type: 'pickStreet', name: world ? nearestStreet(world.data, p) : undefined })
+      dropPin(p, zoom)
+    },
+    [latest, dispatch, world, dropPin],
   )
   const onLocate = useCallback(() => void locateMe(), [locateMe])
 
   const { result, start, end } = state
   const shown = result?.ok ? result.route : result?.closest
-  const markers = useMemo(() => ({ start, end: settings.mode === 'oneway' ? end : undefined }), [start, end, settings.mode])
+  const pendingPin = settings.mode === 'oneway' ? state.pin?.p : undefined
+  const markers = useMemo(() => ({ start, end: settings.mode === 'oneway' ? end : undefined, pending: pendingPin }), [start, end, settings.mode, pendingPin])
   const focus = useMemo<LatLon[]>(() => {
     if (shown) return shown.points
     return settings.mode === 'oneway' && end ? [start, end] : [start]
@@ -182,6 +191,13 @@ export default function App() {
     dispatch({ type: 'finish', p: { lat: sg.lat, lon: sg.lon }, street: { name: sg.label } })
     planner.plan(false)
   }
+  /** "Go here": the pending pin becomes the finish, as a chosen result does, and the plan starts at once (routing requirement 18.4). */
+  const onConfirmPin = useCallback(() => {
+    if (!latest.current.pin || latest.current.pin.street?.none) return
+    dispatch({ type: 'destConfirm' })
+    planner.plan(false)
+  }, [latest, dispatch, planner])
+  const onCancelDest = useCallback(() => dispatch({ type: 'destCancel' }), [dispatch])
 
   // "Use N steps": the goal changes, then the plan runs again once the new goal is in the fields (planning earlier would read the old text).
   const useStepsPending = useRef<number>(undefined)
@@ -253,6 +269,8 @@ export default function App() {
                 focus={focus}
                 focusKey={focusKey}
                 onTap={onTap}
+                onLongPress={dropPin}
+                longPress={settings.mode === 'oneway' && !state.pickingAvoid}
                 lod={lod.layer}
                 roam={roam}
                 home={start}
@@ -286,19 +304,28 @@ export default function App() {
               finish={finishNote}
               finishM={finishNote && end ? haversine(start, end) : undefined}
               askHere={state.askHere}
+              destActive={state.pickingDest || !!state.pin}
               onCancelPick={() => dispatch({ type: 'pickCancel' })}
               onLocate={onLocate}
               onDismissAsk={() => dispatch({ type: 'askHere', on: false })}
             />
+            <DestPick
+              picking={state.pickingDest}
+              pin={state.pin}
+              pinM={state.pin ? haversine(start, state.pin.p) : undefined}
+              onConfirm={onConfirmPin}
+              onCancel={onCancelDest}
+            />
           </section>
 
           {/* Map tab: the planner, framed above the tab bar. */}
-          <Sheet tab="map" active={tab === 'map'} className="planner" keepSpace>
+          <Sheet tab="map" active={tab === 'map'} className={state.pickingDest ? 'planner collapsed' : 'planner'} keepSpace>
             <PlannerPanel
               settings={settings}
               finish={end}
               search={search}
               onChoose={onChoose}
+              onPickMap={() => dispatch({ type: 'destPickMode', on: true })}
               onDemo={state.isDemo ? undefined : () => void backToDemo()}
               hasEnd={!!end}
               result={result}

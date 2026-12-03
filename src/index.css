@@ -2791,3 +2791,60 @@ select {
   flex: none;
   min-width: 36px;
 }
+
+/* Pick the destination on the map (routing requirement 18). */
+.dest .input-row {
+  flex-wrap: wrap;
+}
+
+.dest .input-row input {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.dest-pick {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.dest-pick .pixel-icon {
+  margin: 0;
+}
+
+.dest-touch {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* The banner and the pin bar: clear of the safe area and the map buttons; the bar sits just above the bottom navigation. */
+.dest-banner {
+  top: max(28px, calc(env(safe-area-inset-top) + 8px));
+}
+
+.dest-bar {
+  flex-wrap: wrap;
+  bottom: calc(8px + var(--attr-h));
+}
+
+.dest-bar span {
+  flex: 1 1 100%;
+}
+
+/* The map listens for long-presses: no text selection and no iOS callout on its surface. */
+.map-canvas {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* While a destination is picked the planner folds away on phones, so the whole map shows. */
+@media (max-width: 899.98px) {
+  .sheet.planner.collapsed {
+    display: none;
+  }
+}

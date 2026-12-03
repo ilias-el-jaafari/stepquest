@@ -137,7 +137,7 @@ beforeEach(async () => {
   net = { tiles: 'ok', overpass: [], tileRequests: [] }
   withGap = false
   lodTest.layer = undefined
-  tapAt.zoom = undefined
+  tapAt.zoom = 16
   vi.stubGlobal('fetch', vi.fn(fakeFetch))
   Object.defineProperty(navigator, 'geolocation', {
     configurable: true,
@@ -208,8 +208,9 @@ describe('planning outside the bundled map (field test, iPhone)', () => {
     await click(button('A → B'))
     await click(button('5k'))
     await click(host.querySelector('[data-testid="tap-b"]') ?? undefined)
+    // The tap only drops a pin (routing requirement 18); "Go here" makes it the finish and plans at once.
+    await click(button('Go here'))
     expect(host.textContent).toContain('Finish: 39.4765')
-    await click(button('Plan quest'))
     await waitFor(() => /Route ready/.test(host.querySelector('[data-testid="feasibility"]')?.textContent ?? ''))
     const steps = Number(host.querySelector('[data-testid="steps"]')!.textContent!.split(' ')[0]!.replace(/[^\d]/g, ''))
     expect(Math.abs(steps - 5000)).toBeLessThanOrEqual(250)
@@ -222,8 +223,8 @@ describe('planning outside the bundled map (field test, iPhone)', () => {
     // 8k (6 km) is shorter than the way across, so the answer names the nearest goal; 12k would fit and plan at once.
     await click(button('8k'))
     await click(host.querySelector('[data-testid="tap-b"]') ?? undefined)
+    await click(button('Go here'))
     expect(host.textContent).toContain('Finish: 39.54')
-    await click(button('Plan quest'))
     // The streets between the two points are in the network, so the planner knows the way across and names the nearest goal.
     await waitFor(() => !!button(/^Use [\d,]+ steps$/), 30_000)
     expect(host.querySelector('[data-testid="feasibility"]')).not.toBeNull()
@@ -297,7 +298,7 @@ function loadLodAroundFinish() {
 
 describe('A → B finish on a road the walkers may not use (requirement 26.7 to 26.9, routing 14.5)', () => {
   const note = () => host.querySelector('[data-testid="finish-note"]')
-  async function placeFinish(zoom: number) {
+  async function placeFinish(zoom: number, confirm = true) {
     withGap = true
     loadLodAroundFinish()
     tapAt.b = { lat: ROAD_LAT, lon: HERE.lon }
@@ -306,6 +307,10 @@ describe('A → B finish on a road the walkers may not use (requirement 26.7 to 
     await click(button('A → B'))
     await click(button('8k'))
     await click(host.querySelector('[data-testid="tap-b"]') ?? undefined)
+    // The pin bar names the snapped street; the finish note shows once it is confirmed (routing requirement 18).
+    await waitFor(() => !!host.querySelector('[data-testid="dest-bar"]'), 30_000)
+    if (!confirm) return
+    await click(button('Go here'))
     // The line is hidden while the streets of the corridor load, then comes back.
     await waitFor(() => !!note(), 30_000)
   }
@@ -326,10 +331,12 @@ describe('A → B finish on a road the walkers may not use (requirement 26.7 to 
     await waitFor(() => /Route ready/.test(host.querySelector('[data-testid="feasibility"]')?.textContent ?? ''), 30_000)
   }, 60_000)
 
-  it('says at once, at tap time, when no walkable street is within reach of the tap', async () => {
+  it('says at once, at tap time, when no walkable street is within reach of the tap, and the pin cannot be confirmed', async () => {
     // Zoomed in (reach 12 m) the road under the tap is the only line there, and it is not walkable.
-    await placeFinish(24)
-    expect(note()?.textContent).toBe(en['map.finishNone'])
-    expect(note()?.textContent).not.toContain('Carretera')
+    await placeFinish(24, false)
+    // The pin bar says so, and the pin cannot be confirmed (routing requirement 18.2).
+    expect(host.querySelector('[data-testid="dest-bar-text"]')?.textContent).toBe(en['map.finishNone'])
+    expect(button('Go here')?.disabled).toBe(true)
+    expect(note()).toBeNull()
   }, 60_000)
 })

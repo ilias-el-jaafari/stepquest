@@ -223,3 +223,106 @@ describe('A → B finish snapped to a street (requirement 25.7)', () => {
     expect(appReducer(before, { type: 'finish', p, street: { name: 'X' } }).start).toEqual(before.start)
   })
 })
+
+describe('pending destination pin (routing requirement 18)', () => {
+  const oneway = () => appReducer(initialAppState(), { type: 'mode', mode: 'oneway' })
+  const q = { lat: 39.5, lon: -0.4 }
+  const withResult = () => ({ ...oneway(), result: fakeResult })
+
+  it('a pin is not the finish: plan, finish, finish note and result stay as they were', () => {
+    const before = withResult()
+    const s = appReducer(before, { type: 'destPin', p, street: { name: 'Calle Mayor' } })
+    expect(s.pin).toEqual({ p, street: { name: 'Calle Mayor' } })
+    expect(s.end).toBe(before.end)
+    expect(s.finishNote).toBe(before.finishNote)
+    expect(s.result).toBe(fakeResult)
+    expect(s.plan).toBe(before.plan)
+  })
+
+  it('a second tap moves the pin', () => {
+    const s = run([{ type: 'destPin', p, street: { name: 'A' } }, { type: 'destPin', p: q }], oneway())
+    expect(s.pin).toEqual({ p: q })
+  })
+
+  it('property: any mix of pin actions leaves the finish, the note, the result and the plan alone', () => {
+    const pinAction: fc.Arbitrary<AppAction> = fc.oneof(
+      fc.boolean().map((on) => ({ type: 'destPickMode', on }) as AppAction),
+      latLon.map((pt) => ({ type: 'destPin', p: pt }) as AppAction),
+      latLon.map((pt) => ({ type: 'destPin', p: pt, street: { none: true } }) as AppAction),
+      fc.constant({ type: 'destCancel' } as AppAction),
+    )
+    fc.assert(
+      fc.property(fc.array(pinAction, { maxLength: 20 }), (list) => {
+        const before = withResult()
+        const s = run(list, before)
+        expect(s.end).toBe(before.end)
+        expect(s.finishNote).toBe(before.finishNote)
+        expect(s.result).toBe(before.result)
+        expect(s.plan).toBe(before.plan)
+      }),
+    )
+  })
+
+  it('"Pick on map" enters pick mode on the map tab, only in A → B', () => {
+    const away = { ...oneway(), tab: 'bag' as const }
+    const s = appReducer(away, { type: 'destPickMode', on: true })
+    expect(s.pickingDest).toBe(true)
+    expect(s.tab).toBe('map')
+    const loop = initialAppState()
+    expect(appReducer(loop, { type: 'destPickMode', on: true })).toBe(loop)
+  })
+
+  it('Loop mode ignores a pin', () => {
+    const loop = initialAppState()
+    expect(appReducer(loop, { type: 'destPin', p })).toBe(loop)
+  })
+
+  it('the avoid-street picker keeps priority: no pin while it is on, and starting it drops the pin', () => {
+    const picking = appReducer(oneway(), { type: 'pickMode', on: true })
+    expect(appReducer(picking, { type: 'destPin', p })).toBe(picking)
+    const s = run([{ type: 'destPickMode', on: true }, { type: 'destPin', p }, { type: 'pickMode', on: true }], oneway())
+    expect(s.pin).toBeUndefined()
+    expect(s.pickingDest).toBe(false)
+  })
+
+  it('confirm yields the same state as choosing a search result at the same point', () => {
+    const base = withResult()
+    const viaSearch = appReducer(base, { type: 'finish', p, street: { name: 'Mercado Central' } })
+    const viaPin = run([{ type: 'destPickMode', on: true }, { type: 'destPin', p, street: { name: 'Mercado Central' } }, { type: 'destConfirm' }], base)
+    expect(viaPin).toEqual(viaSearch)
+    expect(viaPin.end).toEqual(p)
+    expect(viaPin.finishNote).toEqual({ name: 'Mercado Central', at: p })
+    expect(viaPin.result).toBeUndefined()
+    expect(viaPin.pin).toBeUndefined()
+    expect(viaPin.pickingDest).toBe(false)
+  })
+
+  it('a pin with no walkable street cannot be confirmed', () => {
+    const s = run([{ type: 'destPin', p, street: { none: true } }], oneway())
+    expect(appReducer(s, { type: 'destConfirm' })).toBe(s)
+    expect(appReducer(oneway(), { type: 'destConfirm' }).end).toBe(oneway().end)
+  })
+
+  it('cancel removes the pin and leaves the finish and the plan unchanged', () => {
+    const before = withResult()
+    const s = run([{ type: 'destPickMode', on: true }, { type: 'destPin', p }, { type: 'destCancel' }], before)
+    expect(s).toEqual(before)
+  })
+
+  it.each([
+    ['a mode change', { type: 'mode', mode: 'loop' }],
+    ['leaving the map tab', { type: 'tab', tab: 'bag' }],
+    ['a plan starting', { type: 'planStart', token: 3, seed: 1 }],
+    ['a quest starting', { type: 'questStarted' }],
+    ['a search result', { type: 'finish', p: q, street: { name: 'X' } }],
+  ] as const)('the pin and pick mode are forgotten on %s', (_what, action) => {
+    const s = run([{ type: 'destPickMode', on: true }, { type: 'destPin', p }, action], oneway())
+    expect(s.pin).toBeUndefined()
+    expect(s.pickingDest).toBe(false)
+  })
+
+  it('staying on the map tab keeps the pin', () => {
+    const s = run([{ type: 'destPin', p }, { type: 'tab', tab: 'map' }], oneway())
+    expect(s.pin).toEqual({ p })
+  })
+})

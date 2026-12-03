@@ -145,3 +145,11 @@ describe('zoom ladder steps', () => {
     )
   })
 })
+
+describe('long-press constants (routing requirement 18.3)', () => {
+  it('is about half a second and the slop matches the tap slop', async () => {
+    const g = await import('./gestures.ts')
+    expect(g.LONG_PRESS_MS).toBe(500)
+    expect(g.TAP_SLOP_PX).toBe(8)
+  })
+})

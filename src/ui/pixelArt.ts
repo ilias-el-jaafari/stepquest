@@ -92,6 +92,23 @@ export const ICONS = {
     ],
     colors: { k: INK, r: '#ff4f6d' },
   },
+  pin: {
+    rows: [
+      '....kkkk....',
+      '...kYYYYk...',
+      '..kYWWYYOk..',
+      '..kYWYYYOk..',
+      '..kYYkkYOk..',
+      '..kYYkkYOk..',
+      '..kYYYYOOk..',
+      '...kYYYOk...',
+      '...kOYOOk...',
+      '....kOOk....',
+      '.....kk.....',
+      '............',
+    ],
+    colors: { k: INK, Y: '#ffd84a', W: '#fffbe0', O: '#e88a2a' },
+  },
   more: {
     rows: [
       '............',

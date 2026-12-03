@@ -85,6 +85,7 @@ const spies = () => ({
   onStart: vi.fn(),
   onUseSteps: vi.fn(),
   onRetryArea: vi.fn(),
+  onPickMap: vi.fn(),
   setSteps: vi.fn(),
 })
 
@@ -94,6 +95,7 @@ async function mount(over: Record<string, unknown>, s: Spies, token = 1) {
     finish: undefined,
     search: new DestinationSearch({ fetch: vi.fn() as never, bias: () => ({ lat: 39.47, lon: -0.38 }), lang: () => 'en', online: () => true, maxRangeM: 10_000 }),
     onChoose: vi.fn(),
+    onPickMap: s.onPickMap,
     hasEnd: true,
     result: undefined as PlanResult | undefined,
     planning: false,

@@ -4,18 +4,21 @@ import type { DestinationSearch as Search } from '../geocode/search.ts'
 import type { Suggestion } from '../geocode/photon.ts'
 import { useI18n } from '../i18n/index.ts'
 import { GhostNote } from './GhostNote.tsx'
+import { PixelIcon } from './PixelIcons.tsx'
 
 type Props = {
   search: Search
   /** The finish on the plan now: when a map tap changes it, the text of an earlier choice is forgotten. */
   finish: LatLon | undefined
   onChoose: (s: Suggestion) => void
+  /** "Pick on map": collapse the planner and wait for a tap (routing requirement 18.1). */
+  onPickMap: () => void
 }
 
 const key = (p: LatLon) => `${p.lat},${p.lon}`
 
 /** "Where do you want to go?": an ARIA combobox over `DestinationSearch` (routing requirement 17). Props in, callbacks out. */
-export function DestinationField({ search, finish, onChoose }: Props) {
+export function DestinationField({ search, finish, onChoose, onPickMap }: Props) {
   const { t } = useI18n()
   const state = useSyncExternalStore(search.subscribe, search.getState)
   const [text, setText] = useState('')
@@ -122,6 +125,10 @@ export function DestinationField({ search, finish, onChoose }: Props) {
             ×
           </button>
         )}
+        <button type="button" className="pix-btn small-text dest-pick" data-testid="dest-pick" aria-label={t('dest.pickAria')} onClick={onPickMap}>
+          <PixelIcon name="pin" size={20} />
+          <span>{t('dest.pick')}</span>
+        </button>
       </span>
       <ul id={listId} role="listbox" aria-label={t('dest.results')} className="dest-list" hidden={!listOpen} data-testid="dest-list">
         {results.map((s, i) => (
@@ -145,6 +152,11 @@ export function DestinationField({ search, finish, onChoose }: Props) {
       {listOpen && (
         <p className="dest-credit" data-testid="dest-credit">
           {t('dest.credit')}
+        </p>
+      )}
+      {!finish && !message && (
+        <p className="hint" data-testid="dest-hint-pick">
+          {t('dest.hintPick')}
         </p>
       )}
       {message && !failed && (
