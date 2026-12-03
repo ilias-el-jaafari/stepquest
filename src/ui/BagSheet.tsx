@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.ts'
 import type { PlanResult, RouteMode } from '../routing/planner.ts'
 import type { SafePlan } from '../routing/safePlanner.ts'
 import { AvoidStreetsBox } from './AvoidStreetsBox.tsx'
+import { ForceDayBox } from './ForceDayBox.tsx'
 import { LocateMessage } from './LocateMessage.tsx'
 import { ResultBox } from './ResultBox.tsx'
 import { SafetyNotice } from './SafetyNotice.tsx'
@@ -70,6 +71,7 @@ export function BagContent(p: Props) {
           </div>
         )}
       </div>
+      <ForceDayBox />
       <div className="box">
         <h2 className="box-title">{t('bag.start')}</h2>
         <p className="hint">{t(p.mode === 'loop' ? 'mode.loopHint' : 'mode.onewayHint')}</p>

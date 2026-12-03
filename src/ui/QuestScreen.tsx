@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useI18n } from '../i18n/index.ts'
 import { formatDistance, formatNumber } from '../i18n/format.ts'
 import { directionTo } from '../quest/compass.ts'
@@ -15,6 +15,7 @@ import type { TileGrid } from '../tiles/grid.ts'
 import { DEMO_FINISH_CLOSE_MS, DEMO_NEXT_LINE_MS, DEMO_QUEST_ID, demoCameraBlend, demoClockAt, demoProgress } from '../demo/script.ts'
 import { prefersReducedMotion } from '../render/env.ts'
 import { atLocalMinutes, lightingAt, parseTimeParam } from '../render/daylight.ts'
+import { forceDayOn, forcedDaylightMs, subscribeForceDay } from '../render/forceDay.ts'
 import { DEFAULT_SIM } from '../quest/simulate.ts'
 import { GhostHud } from './GhostHud.tsx'
 import { NextDirection } from './NextDirection.tsx'
@@ -153,7 +154,8 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
   const blend = demoCameraBlend(progress)
   // The light of the quest's clock: the demo's day cycle, `?time=` or the real time. From dusk the ghost plays its night scare.
   const timeParam = typeof location === 'undefined' ? undefined : parseTimeParam(location.search)
-  const lightMs = clockAt ?? (timeParam === undefined ? now : atLocalMinutes(now, timeParam))
+  const forceDay = useSyncExternalStore(subscribeForceDay, forceDayOn)
+  const lightMs = clockAt ?? (forceDay ? forcedDaylightMs(now) : timeParam === undefined ? now : atLocalMinutes(now, timeParam))
   const phase = player ? lightingAt(lightMs, player).phase : 'day'
   // Places the hero has walked past (all of them once the flag is reached).
   const discovered = useMemo(() => (sights ? (quest.finishedAt !== undefined ? sights : passedSights(sights, quest.alongM)) : []), [sights, quest.alongM, quest.finishedAt])
