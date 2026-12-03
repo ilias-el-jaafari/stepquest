@@ -52,12 +52,16 @@ type Props = {
   walker: Sprite
   onEnd: () => void
   onUseSim: () => void
+  /** Recording aid (FD5): change the simulator's speed of a running quest. Only offered with the stats panel open. */
+  onSimSpeed?: (timeScale: number) => void
   /** The self-playing run: day cycle and camera follow the walk, dialogues close by themselves. */
   demo?: boolean
 }
 
 /** Words of the "end this quest?" question. */
 const END_CONFIRM = { message: 'quest.endConfirm', yes: 'quest.endYes', no: 'quest.endNo' } as const
+/** Speeds of the recording control (FD5). */
+const QUICK_SPEEDS = [1, 4, 10] as const
 const EMPTY_MARKERS = {}
 const ignoreTap = () => {}
 
@@ -85,7 +89,7 @@ function seedOf(id: string): number {
 /** The HUD sits 10 px above the screen edge; the stack's own bottom margin is 8 px, plus a little air. */
 const HUD_GAP = 6
 
-export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, error, wakeActive, resumed, walker, onEnd, onUseSim, demo = false, sights }: Props) {
+export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, error, wakeActive, resumed, walker, onEnd, onUseSim, onSimSpeed, demo = false, sights }: Props) {
   const { t, locale } = useI18n()
   const { engine, status, settings: sound, phrase } = useAudio()
   const [now, setNow] = useState(() => Date.now())
@@ -309,7 +313,7 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
                   {stats.collected}/{stats.total}
                 </div>
               </div>
-              {(gps || wakeActive) && (
+              {!forceDay && (gps || wakeActive) && (
                 <div className={`hud-gps ${quest.simulated ? 'sim' : ''}`} data-testid="hud-gps">
                   {gps}
                   {wakeActive && (
@@ -368,6 +372,16 @@ export function QuestScreen({ map, onViewBox, lod, roam, load, quest, pickup, er
                   </dd>
                 </div>
               </dl>
+              {statsOpen && quest.simulated && !demo && !finished && onSimSpeed && (
+                <div className="hud-sim-speed" role="group" aria-label={t('quest.simSpeed')} data-testid="hud-sim-speed">
+                  <span>{t('quest.simSpeed')}</span>
+                  {QUICK_SPEEDS.map((x) => (
+                    <button key={x} type="button" className="pix-btn small-text" aria-pressed={(quest.sim?.timeScale ?? 1) === x} onClick={() => onSimSpeed(x)}>
+                      ×{x}
+                    </button>
+                  ))}
+                </div>
+              )}
               <div className="hud-buttons">
                 {!follow && (
                   <button type="button" className="pix-btn small-text" onClick={() => setFollow(true)}>

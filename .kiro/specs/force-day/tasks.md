@@ -11,3 +11,12 @@ Part of the StepQuest specs; see [../README.md](../README.md). Requirements: [re
   - [x] FD1.4 `MapView` clock override and `QuestScreen` phase; wiring test
     - _Requirements: FD3_
   - [ ] FD1.5 After the pitch video: delete the feature using the design's hook list
+- [x] FD4. Hide the status line while recording
+  - [x] FD4.1 Spec: requirement FD4, hook list entry
+  - [x] FD4.2 `QuestScreen` skips the `hud-gps` row while the toggle is on; `QuestScreen.forceDay.test.tsx`
+    - _Requirements: FD4_
+- [x] FD5. Speed control while recording
+  - [x] FD5.1 Spec: requirement FD5, hook list entry
+  - [x] FD5.2 `useQuestRunner.setSimSpeed`, `QuestScreen` control (expanded panel only), App wiring, EN/ES; tests
+    - _Requirements: FD5_
+

@@ -86,6 +86,10 @@ describe('demo mode (?demo=1)', () => {
     // The recording shows no "Simulación ×N" badge (a real quest on the simulator keeps it).
     expect(host.querySelector('[data-testid="hud"]')!.textContent).not.toMatch(/Simulaci/)
     expect(host.querySelector('[data-testid="hud-gps"]')).toBeNull()
+    // The scripted scale has no speed control, even with the stats panel open (FD5).
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="hud-fold"]')!.click())
+    expect(host.querySelector('[data-testid="hud-sim-speed"]')).toBeNull()
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-testid="hud-fold"]')!.click())
 
     // The camera drives itself until the first tap; the walk goes on after it.
     await waitFor(() => shots.mock.calls.length > 3)
