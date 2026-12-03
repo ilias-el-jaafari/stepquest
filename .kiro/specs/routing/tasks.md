@@ -130,3 +130,6 @@ Each bug task starts with a failing regression test (fixture-based, Benicalap, n
     - _Requirements: 18.1, 18.4, 18.6, 18.8, 18.11_
   - [x] N1.5 App wiring (`dropPin`, confirm plans at once), Loop ignores both, tests that encoded the instant set changed to tap then confirm
     - _Requirements: 18.2, 18.4, 18.7, 18.10_
+
+- [x] N3 Reroute for any direction, faster (quest requirement 6m): reconnect prefers the walk direction; see [quest tasks](../quest/tasks.md) N3
+  - _Requirements: 7c.4, 7c.7_

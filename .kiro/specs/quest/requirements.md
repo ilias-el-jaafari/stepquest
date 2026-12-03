@@ -17,7 +17,7 @@ Related: [routing](../routing/requirements.md) (rerouting, Requirement 7c), [voi
 3. WHILE a quest is active, THE SYSTEM SHALL draw the walker at the position snapped to the route (or at the filtered position when off-route) and keep the camera on the walker until the user drags the map.
 4. THE SYSTEM SHALL collect checkpoints only in route order, WHEN the filtered position is within 22 m of the next checkpoint (plus half of any accuracy above 10 m, at most 35 m) OR the walker passes its position along the route while on the route.
 5. WHEN a checkpoint is collected, THE SYSTEM SHALL play a pickup animation and sound, and SHALL show next checkpoint, distance, direction, collected/total, distance walked, steps walked (distance ÷ stride), elapsed time and pace. WHEN the final checkpoint (the flag) is collected, THE SYSTEM SHALL show a "Quest complete" screen with stats.
-6. WHEN the walker is more than 40 m (or 1.5 × accuracy) from the route for two fixes in a row, THE SYSTEM SHALL show an off-route hint with a direction.
+6. WHEN the walker is more than 25 m (or 1.5 × accuracy, at most 60 m) from the route for two fixes in a row, or is diverging by heading (requirement 6m), THE SYSTEM SHALL treat the walker as off the route and ask for a new route (requirement 6m); the "you left the route" hint follows requirement 6m.4. (Task N3 changed 40 m to 25 m.)
 7. IF location permission is denied, times out, is unavailable, or the page is not secure, THEN THE SYSTEM SHALL explain it in the user's language and keep the app usable (tap-to-place, simulation).
 8. THE SYSTEM SHALL save the active quest to local storage and resume it after a reload or lost signal (restoring the same map), and SHALL keep the screen on with the Screen Wake Lock API where supported.
 9. THE SYSTEM SHALL offer a "Simulate walk" mode that moves the walker along the route at a chosen speed with optional GPS noise.
@@ -118,6 +118,33 @@ Audit (task 93): the real-GPS path had the same fault as the simulator. `applyFi
 2. THE SYSTEM SHALL keep the quest's progress along the route (`alongM`) non-decreasing.
 3. WHILE a real GPS quest runs, THE SYSTEM SHALL project the shown hero only up to the quest's progress plus 25 m, so the hero never runs ahead of the counted progress.
 4. THE SYSTEM SHALL keep gem pickup, the odometer and the arrival rule (6h) unchanged otherwise.
+
+### Requirement 6m (task N3): A new route follows the way the walker really goes
+
+**User Story:** As a walker who leaves the planned route on a street the planner did not choose (a different way, sideways or back), I want a new route within a few seconds, so that I never walk on with a map that does not match my street.
+
+Field test (iPhone, task N3): routes did not update fast enough, and no new route came when the walker went a different but not opposite way. Root cause, verified in `machine.ts` and `deviation.ts`:
+
+1. Detection was slow: off-route needed an offset above `max(40 m, 1.5 × accuracy)` for 2 fixes, and `judgeDeviation` then needed 20 m more walking (`decideM`) before any verdict, so the request started about 60 m (40 to 50 s) after the walker had really left.
+2. A reroute was requested only for the verdict `toward` (bearing within 90° of the gem, or not further from it by 25 m). For any other direction the verdict stayed `wait` until 60 m were walked (`lostM`), then `away`, which shows only the message. A walker going another way was never given a new route.
+3. A failed or refused request was retried only after 80 m (`retryM`), and `patchFits` refused an answer once the walker was 60 m from where it was computed.
+
+#### Acceptance Criteria
+
+1. THE SYSTEM SHALL count a fix as off the line WHEN its offset from the route polyline is above `max(25 m, 1.5 × effective accuracy)`, at most 60 m (so a bad accuracy cannot switch detection off), and SHALL mark the walker off-route WHEN two such fixes follow each other (or, if `offRouteFixes` is raised, WHEN that many follow or at least 2 follow over 4 s: the sooner of the two). A single fix, even with accuracy 5, SHALL NOT mark off-route. A walker already off SHALL need to come within `returnFactor` (70 %) of that threshold to count as on the route again.
+2. WHEN the walker has walked at least 8 m by the odometer within the last fixes (a window of the latest accepted filtered positions), the straight line from the window start to the latest position is at least 8 m, the walk heading differs from the route bearing at the snapped point (forward direction) by more than 50°, AND the offset is above `max(10 m, 1.2 × accuracy)` and has grown by at least a quarter of the walked distance, THE SYSTEM SHALL count that fix as diverging and, for two diverging fixes in a row, mark off-route without waiting for the 25 m.
+3. THE SYSTEM SHALL compute the heading only from the smoothed positions of the window over at least 8 m of odometer distance, never from one fix. A walker who stands still or only jitters (the odometer does not advance) SHALL NOT trigger it.
+4. WHEN the walker walks against the route (heading more than 135° from the route bearing, not advancing along the route, at least 8 m walked and a straight line of at least twice the accuracy, because no offset gate protects this rule from noise), for example a U-turn on the same street, THE SYSTEM SHALL count it as diverging although the offset stays small (heading 180°; the new route starts from there).
+5. WHILE off-route, WHEN the odometer shows at least `decideM` = 10 m since the first off fix of this stretch, THE SYSTEM SHALL request a reroute from the current position for any heading (toward the gem, sideways, away or opposite).
+6. THE SYSTEM SHALL repeat a request that failed or was refused after 40 m more walking (`retryM`) or 12 s, whichever comes first, SHALL send at most one request per 6 s and SHALL keep at most one request in flight (an answer, an error or 20 s ends it).
+7. THE SYSTEM SHALL show the "you left the route" message (event `offRoute`, `lost`) ONLY WHEN the planner returned no route for the request, OR the walker heads away from the next gem (more than 90°) and no new route has arrived 6 s after the request. A reroute that is applied SHALL clear the message (`backOnRoute`) and start the new footprints. The message texts stay. A gentle reroute toward the next gem SHALL show no message (requirement 6b.17).
+8. THE SYSTEM SHALL NOT mark off-route for: a single outlier fix; a standing walker whose fixes jitter by 30 to 50 m of accuracy; a walker along the route whose fixes drift by up to the accuracy; a wobble across the street of up to 15 m while moving along it (the walk heading stays within 50° of the route).
+9. THE SYSTEM SHALL plan the new route from the current position as before (reconnect to the old route within ±5 % of the remaining steps, otherwise a full plan that avoids the street just left) and, when the walk heading is known, prefer, among the reconnections that fit the budget, one whose first leg continues in that direction (the full plan is unchanged: it avoids the street just left). The safety and night weights SHALL NOT change.
+10. THE SYSTEM SHALL keep planning in the worker and the fix handler SHALL NOT wait for it; the reroute timing budget of routing 7c.8 SHALL hold.
+11. THE SYSTEM SHALL keep: the GPS filter, odometer jitter immunity, hysteresis, gem collection, reroute tickets, `patchFits` (a patch is still refused once the walker is more than 60 m from where it was computed; at the new cadence a request is made after 10 m, so the walker is within a few metres of it), and the demo walk at ×1 to ×120 (every gem in order, the finish, with and without noise).
+12. THE SYSTEM SHALL cover 1 to 9 with unit tests, scenario tests (a synthetic walker leaving at 30°, 60°, 90°, 120°, 150° and 180°), fast-check properties (noise never triggers; a straight walk at 60° or more asks within 30 m walked at 0.8 to 3 m/s and 1 to 5 s fixes; requests are at least 6 s apart and at most one is in flight; applying the patch puts the walker on the route; the machine is deterministic) and a session test that applies a patch computed after a sideways departure.
+
+Limit, stated plainly: at 30° off the route the offset grows by half a metre per metre walked, so the 25 m threshold is crossed after about 50 m; the early rule needs more than 50°. A request for every angle comes within 10 m of walking after detection, not within 25 m of walking.
 
 ### Requirement 6h (task 85): Arrival counts only after the route was walked
 

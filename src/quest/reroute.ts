@@ -3,11 +3,12 @@ import { metresToSteps, toleranceFor } from '../geo/steps.ts'
 import { isNightWalk } from '../geo/sun.ts'
 import type { OsmData } from '../osm/types.ts'
 import type { WalkGraph } from '../routing/graph.ts'
-import { MAX_SNAP_M } from '../routing/planner.ts'
+import { bearingBetween, MAX_SNAP_M } from '../routing/planner.ts'
 import { planWithSafety } from '../routing/safePlanner.ts'
 import { edgeCosts, nearestStreet, type SafetyContext } from '../routing/safety.ts'
 import { cumulativeDistances, headOf, type Checkpoint } from '../routing/checkpoints.ts'
 import type { QuestState } from './quest.ts'
+import { angleDiff } from './deviation.ts'
 import { makeTrack, snapToRoute } from './snap.ts'
 import type { QuestRoute } from './types.ts'
 
@@ -17,6 +18,9 @@ export type RerouteWorld = { graph: WalkGraph; ctx: SafetyContext; data: OsmData
 const MIN_REMAINING_STEPS = 150
 /** The reconnection must start and end this close to the graph and the planned line. */
 const JOIN_SNAP_M = 8
+/** A reconnection leg counts as going the walker's way when it is within this many degrees of the heading, once it is this far out. */
+const FORWARD_DEG = 100
+const FIRST_LEG_M = 12
 
 /**
  * The new route for a quest, as plain data (it crosses the worker boundary).
@@ -58,7 +62,13 @@ function safetyOptions(state: QuestState, world: RerouteWorld, opts: { avoid: re
  * next gem), then the old route and every uncollected gem as they were. Accepted
  * only when the step budget still lands within ±5 %. One A* per candidate.
  */
-function reconnect(state: QuestState, world: RerouteWorld, here: LatLon, remaining: number, safety: { safe: boolean; night: boolean; avoid: string[] }): ReroutePatch | undefined {
+function reconnect(
+  state: QuestState,
+  world: RerouteWorld,
+  here: LatLon,
+  remaining: number,
+  safety: { safe: boolean; night: boolean; avoid: string[] },
+): ReroutePatch | undefined {
   const route = state.route
   const next = route.checkpoints[state.collected]
   if (!next || route.points.length < 2) return undefined
@@ -75,7 +85,13 @@ function reconnect(state: QuestState, world: RerouteWorld, here: LatLon, remaini
   // Last vertex at or before each wanted distance: never past the next gem, never behind the walker.
   const last = (d: number) => track.cumulative.findLastIndex((c) => c <= d + 1e-6)
   const vertices = [...new Set(wanted.map(last))].filter((i) => i > 0 && track.cumulative[i]! >= from - 1e-6)
-  let best: { patch: ReroutePatch; err: number } | undefined
+  // Quest 6m.9: a leg that continues the way the walker goes beats one that turns them round, when both fit.
+  const forward = (nodes: number[]) => {
+    if (state.heading === undefined) return true
+    const away = nodes.map((n) => world.graph.point(n)).find((p) => haversine(here, p) >= FIRST_LEG_M)
+    return !away || angleDiff(bearingBetween(here, away), state.heading!) <= FORWARD_DEG
+  }
+  let best: { patch: ReroutePatch; err: number; forward: boolean } | undefined
   for (const i of vertices) {
     const joinPoint = route.points[i]!
     const join = world.graph.nearestNode(joinPoint)
@@ -87,12 +103,15 @@ function reconnect(state: QuestState, world: RerouteWorld, here: LatLon, remaini
     const steps = metresToSteps(distanceM, state.strideM)
     if (!withinBudget(steps, remaining)) continue
     const err = Math.abs(steps - remaining)
-    if (best && best.err <= err) continue
+    const ahead = forward(leg.nodes)
+    // Among the candidates, the ones that go the walker's way come first, then the closest to the budget.
+    if (best && (best.forward !== ahead ? best.forward : best.err <= err)) continue
     // Gems keep their place; their distance is measured back from the finish, which is unchanged.
     const toEnd = (c: Checkpoint) => route.distanceM - c.distanceM
     const checkpoints = route.checkpoints.map((c, k) => (k < state.collected ? c : { ...c, distanceM: Math.max(0, distanceM - toEnd(c)) }))
     best = {
       err,
+      forward: ahead,
       patch: {
         questId: state.id,
         base: state.rerouted ?? 0,
@@ -179,6 +198,9 @@ export function applyReroute(state: QuestState | undefined, patch: ReroutePatch)
     offRouteCount: 0,
     offRoute: false,
     offStart: undefined,
+    offSince: undefined,
+    recent: undefined,
+    rerouteFailed: undefined,
     lost: false,
     rerouted: patch.base + 1,
     walkedBefore: patch.walked.length > 1 ? [...(state.walkedBefore ?? []), patch.walked] : state.walkedBefore,

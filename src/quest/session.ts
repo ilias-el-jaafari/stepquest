@@ -6,6 +6,9 @@ import { DEFAULT_QUEST_CONFIG, type QuestConfig, type QuestEvent, type QuestStat
 import { stepsWalked } from './stats.ts'
 import type { GpsFix } from './types.ts'
 
+/** A request that has not answered after this long no longer blocks the next one, ms. */
+const OPEN_MAX_MS = 20_000
+
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 export type SessionDeps = {
@@ -44,6 +47,8 @@ export class QuestSession {
   private lastSave = Number.NEGATIVE_INFINITY
   private ticket = 0
   private ended = false
+  /** The open reroute request: its ticket and when it started (wall clock). */
+  private open: { ticket: number; at: number } | undefined
   private readonly deps: Required<Pick<SessionDeps, 'saveEveryMs' | 'config'>> & SessionDeps
 
   constructor(initial: QuestState, deps: SessionDeps = {}) {
@@ -92,22 +97,44 @@ export class QuestSession {
     const important = applied.events.some((e) => e.type === 'collected' || e.type === 'finished')
     const due = important || this.now() - this.lastSave > this.deps.saveEveryMs
     if (due) this.save()
-    return { prev, state: this.current, events: applied.events, wantsReroute: applied.events.some((e) => e.type === 'reroute'), saved: due }
+    // At most one request in flight (quest 6m.6); one that never answers is dropped after OPEN_MAX_MS.
+    const asked = applied.events.some((e) => e.type === 'reroute')
+    return { prev, state: this.current, events: applied.events, wantsReroute: asked && !this.inFlight(), saved: due }
+  }
+
+  private inFlight(): boolean {
+    return !!this.open && this.now() - this.open.at < OPEN_MAX_MS
   }
 
   /** Begin a reroute request for the current state; any request still open becomes stale. */
   startReroute(): { ticket: number; snapshot: QuestState } {
-    return { ticket: ++this.ticket, snapshot: this.current }
+    const ticket = ++this.ticket
+    this.open = { ticket, at: this.now() }
+    return { ticket, snapshot: this.current }
   }
 
   /** Drop every open reroute request. */
   cancelReroute(): void {
     this.ticket++
+    this.open = undefined
   }
 
-  /** Merge the answer of request `ticket`. Undefined (and nothing changes) when it is stale or no longer fits. */
+  /** The request `ticket` ended without an answer (the worker failed): it is no longer in flight. */
+  abandonReroute(ticket: number): void {
+    if (this.open?.ticket === ticket) this.open = undefined
+  }
+
+  /**
+   * Merge the answer of request `ticket`. Undefined (and nothing changes) when it is stale or no longer fits.
+   * An answer without a route (the planner found none) sets `rerouteFailed`, so the next fix shows the message (quest 6m.7).
+   */
   settleReroute(ticket: number, patch: ReroutePatch | undefined): QuestState | undefined {
-    if (!patch || this.ended || ticket !== this.ticket) return undefined
+    this.abandonReroute(ticket)
+    if (this.ended || ticket !== this.ticket) return undefined
+    if (!patch) {
+      if (this.current.offRoute && !this.current.rerouteFailed) this.current = { ...this.current, rerouteFailed: true }
+      return undefined
+    }
     const next = applyReroute(this.current, patch)
     if (!next) return undefined
     this.current = next
@@ -128,6 +155,7 @@ export class QuestSession {
     this.current = this.credited(this.current)
     this.ended = true
     this.ticket++
+    this.open = undefined
     clearQuest(this.deps.store)
   }
 
@@ -137,5 +165,6 @@ export class QuestSession {
     this.save()
     this.ended = true
     this.ticket++
+    this.open = undefined
   }
 }

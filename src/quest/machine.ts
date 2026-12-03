@@ -1,9 +1,9 @@
 import { haversine } from '../geo/geo.ts'
 import { collectCheckpoints } from './collect.ts'
-import { isOnRoute, judgeDeviation, offRouteThreshold } from './deviation.ts'
+import { divergence, headingOffsetFloor, isOnRoute, judgeDeviation, offRouteReached, offRouteThreshold, rerouteDue } from './deviation.ts'
 import { advanceOdometer, effectiveAccuracy, filterFix } from './gpsFilter.ts'
-import { plausibleAheadM, snapToRoute } from './snap.ts'
-import { DEFAULT_QUEST_CONFIG, trackFor, type OffStart, type QuestConfig, type QuestEvent, type QuestState } from './state.ts'
+import { plausibleAheadM, routeBearingAt, snapToRoute } from './snap.ts'
+import { DEFAULT_QUEST_CONFIG, RECENT_MAX, trackFor, type OffStart, type QuestConfig, type QuestEvent, type QuestState } from './state.ts'
 import type { GpsFix } from './types.ts'
 
 /**
@@ -38,21 +38,47 @@ export function applyFix(state: QuestState, fix: GpsFix, cfg: QuestConfig = DEFA
   // Only as far ahead as a walker could have gone since the last fix, so a later leg of the route cannot win (quest 6i).
   const snap = snapToRoute(track, position, state.alongM, undefined, plausibleAheadM(sinceLastS, reported))
   const threshold = offRouteThreshold(reported, cfg)
-  const onRoute = isOnRoute(snap.offsetM, threshold, state.offRouteCount > 0, cfg.returnFactor)
-  const offRouteCount = onRoute ? 0 : state.offRouteCount + 1
-  const offRoute = offRouteCount >= cfg.offRouteFixes
   // A position accepted after agreeing outliers may add only what walking at the speed limit allows.
   const maxAddM = filtered.jumped ? cfg.filter.maxSpeedMps * Math.max(1, sinceLastS) + reported : Infinity
   const odometer = advanceOdometer(state.odometer, position, reported, maxAddM)
+  // Heading rule (quest 6m.2 to 6m.4): sideways or against the route, from the window of recent positions.
+  const div = divergence({
+    recent: state.recent,
+    position,
+    odoM: odometer.totalM,
+    offsetM: snap.offsetM,
+    alongM: snap.alongM,
+    routeBearing: routeBearingAt(track, snap.alongM),
+    accuracyM: reported,
+    cfg,
+  })
+  const wasOff = state.offRouteCount > 0
+  // An off-route mark that came from the heading rule ends only when the offset is back under its floor.
+  const returned = state.offStart?.byHeading ? snap.offsetM <= headingOffsetFloor(reported, cfg) : true
+  const onRoute = isOnRoute(snap.offsetM, threshold, wasOff, cfg.returnFactor) && returned && !div.diverging
+  const offRouteCount = onRoute ? 0 : state.offRouteCount + 1
+  const offSince = onRoute ? undefined : (state.offSince ?? { odoM: div.diverging ? (div.startOdoM ?? odometer.totalM) : odometer.totalM, t: fix.timestamp, point: position })
+  const offRoute = offRouteReached(offRouteCount, offSince?.t, fix.timestamp, cfg)
   const goal = state.route.checkpoints[state.collected]?.point
   let offStart: OffStart | undefined
   let lost = false
-  if (offRoute && goal) {
-    offStart = state.offStart ?? { from: state.player ?? position, point: position, odoM: odometer.totalM, goalM: haversine(position, goal) }
+  let lastRerouteAt = state.lastRerouteAt
+  if (offRoute && goal && offSince) {
+    offStart = state.offStart ?? {
+      from: state.player ?? position,
+      point: offSince.point,
+      odoM: offSince.odoM,
+      goalM: haversine(offSince.point, goal),
+      byHeading: snap.offsetM <= threshold,
+    }
     const verdict = judgeDeviation(offStart, position, odometer.totalM, goal, cfg)
-    lost = verdict === 'away' || (state.lost === true && verdict !== 'toward')
-    if (verdict === 'toward' && (offStart.triedM === undefined || odometer.totalM - offStart.triedM >= cfg.retryM)) {
-      offStart = { ...offStart, triedM: odometer.totalM }
+    // The message (quest 6m.7): the planner found nothing, or walking away and no route 6 s after the request.
+    const waited = offStart.triedAt !== undefined && fix.timestamp - offStart.triedAt >= cfg.lostWaitMs
+    lost = state.rerouteFailed === true || (verdict === 'away' && waited) || (state.lost === true && verdict !== 'toward')
+    // A new route for any heading, 10 m after leaving (quest 6m.5, 6m.6).
+    if (rerouteDue(offStart, odometer.totalM, fix.timestamp, lastRerouteAt, cfg)) {
+      offStart = { ...offStart, triedM: odometer.totalM, triedAt: fix.timestamp }
+      lastRerouteAt = fix.timestamp
       events.push({ type: 'reroute' })
     }
   }
@@ -81,7 +107,14 @@ export function applyFix(state: QuestState, fix: GpsFix, cfg: QuestConfig = DEFA
       offRouteCount,
       offRoute,
       offStart,
+      offSince,
       lost,
+      rerouteFailed: offRoute ? state.rerouteFailed : undefined,
+      lastRerouteAt,
+      heading: div.heading ?? state.heading,
+      recent: [...(state.recent ?? []), { lat: position.lat, lon: position.lon, odoM: odometer.totalM, t: fix.timestamp, offsetM: snap.offsetM, alongM: snap.alongM }]
+        .filter((e) => odometer.totalM - e.odoM <= 60)
+        .slice(-RECENT_MAX),
       collected,
       lastFixAt: fix.timestamp,
       finishedAt: finished ? fix.timestamp : undefined,

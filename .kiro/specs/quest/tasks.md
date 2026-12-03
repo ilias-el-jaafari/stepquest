@@ -125,3 +125,17 @@ Findings and rationale: see "Architecture review (Nov 2026)" in [design.md](desi
 - [ ] K1.h Next direction on its own HUD line, never truncated (`NextDirection`, `.hud-dir`); test for all 8 directions in ES and EN; shot `K1-hud-direction-es-390x844.png`
   - _Requirements: 6l.1_
 
+
+
+## Faster rerouting for any direction (task N3, requirement 6m)
+
+- [x] N3.1 Specs first: requirement 6m with the root cause, design section, routing 7c.7 and the planner comment
+  - _Requirements: 6m.1 to 6m.12_
+- [x] N3.2 Config, state fields, `deviation.ts` (threshold, heading window, divergence, due rule), `machine.ts`
+  - _Requirements: 6m.1 to 6m.8_
+- [x] N3.3 `session.ts` one request in flight and `rerouteFailed`; hook catches a failed answer
+  - _Requirements: 6m.6, 6m.7_
+- [x] N3.4 `reroute.ts` prefers the walk direction (among the reconnections that fit)
+  - _Requirements: 6m.9_
+- [x] N3.5 Tests: unit per number, scenario at 30° to 180°, fast-check (a) to (e), session integration; tests that encoded 40 m, 20 m, 60 m and 80 m updated
+  - _Requirements: 6m.12_

@@ -34,8 +34,18 @@ export type QuestState = {
   offRoute: boolean
   /** Where the walker left the line, to judge whether they still head for the goal. */
   offStart?: OffStart
-  /** Clearly walking away from the goal: the "you left the route" message shows. */
+  /** The "you left the route" message shows (no route could be made, or walking away with none arrived). */
   lost?: boolean
+  /** First fix of the current off-the-line stretch (odometer, time, point); cleared when on the route. */
+  offSince?: OffSince
+  /** Latest accepted filtered positions, for the walk heading (at most `RECENT_MAX`, within 60 m of odometer); cleared by a reroute. */
+  recent?: RecentFix[]
+  /** Latest walk heading over at least `headingWalkM` of odometer distance, degrees. */
+  heading?: number
+  /** Time of the last reroute request, ms (requests are at least `requestGapMs` apart). */
+  lastRerouteAt?: number
+  /** The planner returned no route for the last request of this stretch. */
+  rerouteFailed?: boolean
   /** How many times the rest of the route was recalculated. */
   rerouted?: number
   /** Walked stretches of the routes left behind by reroutes, so their footprints stay on the map. */
@@ -50,6 +60,13 @@ export type QuestState = {
   weakSince: number | undefined
 }
 
+export type OffSince = { odoM: number; t: number; point: LatLon }
+
+export type RecentFix = { lat: number; lon: number; odoM: number; t: number; offsetM: number; alongM: number }
+
+/** Window of recent positions kept for the heading. */
+export const RECENT_MAX = 48
+
 export type OffStart = {
   /** Last point on the route before leaving it. */
   from: LatLon
@@ -61,6 +78,10 @@ export type OffStart = {
   goalM: number
   /** Odometer reading at the last reroute attempt (to retry only every so often). */
   triedM?: number
+  /** Time of the last reroute attempt, ms. */
+  triedAt?: number
+  /** Marked off-route by the heading rule before the distance threshold was crossed. */
+  byHeading?: boolean
 }
 
 export type QuestEvent =
@@ -78,42 +99,68 @@ export type QuestConfig = {
   baseRadiusM: number
   /** Largest pickup radius, however poor the accuracy. */
   maxRadiusM: number
-  /** Off the route by more than this (or 1.5 × accuracy) counts as off-route. */
+  /** Off the route by more than this (or 1.5 × accuracy, at most `offRouteMaxM`) counts as off-route. */
   offRouteM: number
-  /** Consecutive off-route fixes before the hint appears. */
+  /** The off-route distance never exceeds this, so a bad accuracy cannot switch detection off. */
+  offRouteMaxM: number
+  /** Consecutive off-route fixes before the walker counts as off the route. */
   offRouteFixes: number
+  /** At least 2 off fixes spread over this long also count (the sooner of the two rules). */
+  offRouteMs: number
   /** Once off the route, the walker must come within this fraction of the off-route distance to count as on it again. */
   returnFactor: number
   /** "Walked past" a gem: the advance along the route may be this much whatever the time between fixes… */
   maxPassJumpM: number
   /** …or this fast (m/s) times the time since the previous fix, whichever is more. */
   passSpeedMps: number
-  /** Walked this far off the line before deciding between rerouting and "you left the route". */
+  /** Walked this far since the first off fix: ask for a new route, whatever the heading. */
   decideM: number
   /** "Heading for the goal": within this many degrees of it… */
   towardDeg: number
   /** …or the goal is no further away than when leaving, give or take this slack. */
   goalSlackM: number
-  /** Walked this far off the line, moving away, before the message shows. */
-  lostM: number
-  /** Retry a failed reroute after this much more walking. */
+  /** Retry a failed or refused reroute after this much more walking… */
   retryM: number
+  /** …or this long, whichever comes first. */
+  retryMs: number
+  /** At most one request per this long. */
+  requestGapMs: number
+  /** Walking away with no new route this long after the request shows the message. */
+  lostWaitMs: number
+  /** Heading rule: odometer distance the window must cover, metres. */
+  headingWalkM: number
+  /** Heading rule: walk heading further than this from the route bearing, degrees. */
+  headingDeg: number
+  /** Heading rule: offset above this (or `headingAccFactor` × accuracy), metres. */
+  headingOffsetM: number
+  headingAccFactor: number
+  /** Walking against the route: heading further than this from the route bearing, degrees. */
+  reverseDeg: number
 }
 
 export const DEFAULT_QUEST_CONFIG: QuestConfig = {
   filter: DEFAULT_FILTER,
   baseRadiusM: 22,
   maxRadiusM: 35,
-  offRouteM: 40,
+  offRouteM: 25,
+  offRouteMaxM: 60,
   offRouteFixes: 2,
+  offRouteMs: 4000,
   returnFactor: 0.7,
   maxPassJumpM: 100,
   passSpeedMps: 3,
-  decideM: 20,
+  decideM: 10,
   towardDeg: 90,
   goalSlackM: 25,
-  lostM: 60,
-  retryM: 80,
+  retryM: 40,
+  retryMs: 12_000,
+  requestGapMs: 6000,
+  lostWaitMs: 6000,
+  headingWalkM: 8,
+  headingDeg: 50,
+  headingOffsetM: 10,
+  headingAccFactor: 1.2,
+  reverseDeg: 135,
 }
 
 export function createQuest(

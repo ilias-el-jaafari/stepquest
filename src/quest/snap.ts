@@ -1,5 +1,6 @@
 import { LocalProjection, type LatLon } from '../geo/geo.ts'
 import { cumulativeDistances } from '../routing/checkpoints.ts'
+import { bearingBetween } from '../routing/planner.ts'
 
 /** Precomputed route geometry for fast snapping. */
 export type RouteTrack = {
@@ -99,4 +100,15 @@ function bestSnap(track: RouteTrack, p: LatLon, fromM: number, toM: number, near
     return { point: only, alongM: 0, offsetM: Math.hypot(px - x, py - y) }
   }
   return best
+}
+
+/** Bearing of the route at `alongM`, in the direction of travel (the segment that contains it), degrees. */
+export function routeBearingAt(track: RouteTrack, alongM: number): number | undefined {
+  const n = track.points.length
+  if (n < 2) return undefined
+  let i = 1
+  while (i < n - 1 && track.cumulative[i]! < alongM) i++
+  // Skip zero-length segments.
+  while (i < n - 1 && track.cumulative[i]! - track.cumulative[i - 1]! < 1e-6) i++
+  return bearingBetween(track.points[i - 1]!, track.points[i]!)
 }

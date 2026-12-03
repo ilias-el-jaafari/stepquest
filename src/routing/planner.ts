@@ -22,9 +22,9 @@ export type { InfeasibleReason, PlanResult, Route, RouteMode, RouteRequest } fro
  * - `snapToRoute` window (`src/quest/snap.ts`, 60 m behind / `plausibleAheadM` ahead of the last
  *   position, at least 40 m, more after a long gap between fixes): where along the planned route a GPS
  *   fix may snap (quest requirement 6i).
- * - `offRouteM` (40 m, `src/quest/quest.ts`): the fix is off the route beyond this.
- * - `decideM` (20 m, same file): walking this far off the line decides "toward" or "away".
- * - `retryM` (80 m, same file): walking needed before a failed reroute is retried.
+ * - `offRouteM` (25 m, `src/quest/state.ts`): the fix is off the route beyond this (or 1.5 × accuracy, at most 60 m).
+ * - `decideM` (10 m, same file): walking this far off the line asks for a new route, in any direction.
+ * - `retryM` (40 m, same file): walking needed before a failed reroute is retried (or 12 s).
  * - `JOIN_SNAP_M` (8 m, `src/quest/reroute.ts`): a reconnection must start and end this close
  *   to the graph and the planned line. It must stay far below `MAX_SNAP_M`.
  */

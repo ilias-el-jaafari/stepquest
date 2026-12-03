@@ -55,22 +55,23 @@ describe('judging a deviation', () => {
   const off = { from: origin, point: origin, odoM: 100, goalM: 300 }
   const goal = destination(origin, 90, 300)
   it('waits until the walker has really moved off the line', () => {
-    expect(judgeDeviation(off, destination(origin, 270, 15), 115, goal)).toBe('wait')
+    // Updated for task N3: decideM is 10 m (was 20 m), so 5 m walked still waits.
+    expect(judgeDeviation(off, destination(origin, 270, 5), 105, goal)).toBe('wait')
   })
   it('sees a parallel street towards the goal as heading for it', () => {
     expect(judgeDeviation(off, destination(destination(origin, 0, 30), 90, 40), 170, goal)).toBe('toward')
     // 80° off the goal bearing still counts.
     expect(judgeDeviation(off, destination(origin, 10, 40), 140, goal)).toBe('toward')
   })
-  it('decides after 20 m of real walking, not 30', () => {
-    expect(DEFAULT_QUEST_CONFIG.decideM).toBe(20)
-    expect(judgeDeviation(off, destination(destination(origin, 0, 15), 90, 10), 117, goal)).toBe('wait')
-    expect(judgeDeviation(off, destination(destination(origin, 0, 15), 90, 10), 121, goal)).toBe('toward')
+  it('decides after 10 m of real walking (task N3; it was 20 m)', () => {
+    expect(DEFAULT_QUEST_CONFIG.decideM).toBe(10)
+    expect(judgeDeviation(off, destination(destination(origin, 0, 15), 90, 10), 109, goal)).toBe('wait')
+    expect(judgeDeviation(off, destination(destination(origin, 0, 15), 90, 10), 111, goal)).toBe('toward')
   })
-  it('flags walking clearly away only after a sustained distance', () => {
-    const back = destination(origin, 270, 40)
-    expect(judgeDeviation(off, back, 140, goal)).toBe('wait')
-    expect(judgeDeviation(off, destination(origin, 270, 70), 170, goal)).toBe('away')
+  it('flags walking away from the goal at once after the decision distance (task N3; it waited for 60 m)', () => {
+    const back = destination(origin, 270, 8)
+    expect(judgeDeviation(off, back, 108, goal)).toBe('wait')
+    expect(judgeDeviation(off, destination(origin, 270, 40), 140, goal)).toBe('away')
   })
 })
 
@@ -111,8 +112,10 @@ describe('off-route while walking (simulated tracks)', () => {
     expect(events.some((e) => e.type === 'reroute')).toBe(true)
     expect(events.some((e) => e.type === 'offRoute')).toBe(false)
     expect(q.lost).toBe(false)
-    // One request, retried only after more walking.
-    expect(events.filter((e) => e.type === 'reroute').length).toBeLessThanOrEqual(3)
+    // Task N3: requests come while no answer arrives (this test gives none), at most one per 12 s (it was one per 80 m).
+    const n = events.filter((e) => e.type === 'reroute').length
+    expect(n).toBeGreaterThan(0)
+    expect(n).toBeLessThanOrEqual(Math.ceil((walk(origin, [[90, 100], [0, 60], [90, 150]]).length * 8) / 12))
   })
 
   it('shows "you left the route" only when walking clearly away for a while', () => {

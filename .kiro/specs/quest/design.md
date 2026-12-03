@@ -136,3 +136,23 @@ New map cells may arrive during a quest. They only add drawing and graph edges: 
 - `QuestScreen` decides what to show: finished and finish dialogue closed gives the complete variant; "End" on a running quest asks, then shows the paused variant over the live quest with the stats frozen at that moment. "Back to map" only hides the summary; "Plan another quest" calls `onEnd`.
 - Tests: `quest/summary.test.ts` and `.property.test.ts`, `ui/celebration.test.ts`, `ui/SummaryScreen.test.tsx` (render, reduced motion, sound off, copy fit at 320 and 390), plus the App-level flow tests.
 
+
+
+## Faster rerouting for any direction (task N3, requirement 6m)
+
+Root cause: see requirement 6m (slow 40 m + 20 m detection, a request only for the verdict `toward`, retry at 80 m).
+
+- `state.ts` config: `offRouteM` 25, `offRouteMaxM` 60, `offRouteMs` 4000, `decideM` 10, `retryM` 40, `retryMs` 12000, `requestGapMs` 6000, `lostWaitMs` 6000, `headingWalkM` 8, `headingDeg` 50, `headingOffsetM` 10, `headingAccFactor` 1.2, `reverseDeg` 135. `lostM` is gone (no verdict waits for 60 m any more).
+- State: `recent` (at most 48 accepted filtered positions of the last 60 m of odometer, with odometer, time, offset and progress; cleared by a reroute), `heading` (last walk heading, degrees), `offSince` (odometer, time and point of the first fix of this off stretch), `lastRerouteAt`, `rerouteFailed`. All optional, so saved version 2 quests load unchanged.
+- `deviation.ts`: `offRouteThreshold` (25 m floor, 1.5 × accuracy, 60 m cap), `divergence` (the window start is the latest earlier position that is 8 m behind on the odometer and 8 m away in a straight line; heading rule and reversal rule; it also gives where the divergence began, which becomes the start of the off stretch so the 10 m of `decideM` are counted from there), `judgeDeviation` (wait until `decideM`, then `toward` or `away`), `rerouteDue` (first request at `decideM`, retry at 40 m or 12 s, never within 6 s of the last request).
+- `machine.ts`: a fix is off when beyond the threshold or diverging; two in a row set `offRoute`. The reroute event is emitted for any verdict. `lost` = the planner failed (`rerouteFailed`, set by the session) or (`away` and 6 s since the request); it stays until `toward`, a new route or back on the route.
+- `session.ts`: one request in flight (ends on answer, failure or after 20 s); `settleReroute(ticket, undefined)` marks `rerouteFailed`; a refused (stale) patch does not.
+- `reroute.ts`: `reconnect` prefers, among the candidates that fit the budget, one whose first leg continues the walk heading (no extra search, so the timing budget holds); the full plan is unchanged. `PATCH_MAX_DRIFT_M` stays 60: the request is made 10 m after leaving, and the worker answers within seconds (a walker covers 4 to 9 m in 3 to 6 s).
+- Measured with the synthetic walker (1.4 m/s, a fix per second, accuracy 5): the request comes after 14 to 23 m of walking at 60° to 180° and after about 64 m at 30° (the heading rule needs more than 50°; the distance rule needs 25 m of offset). The old rule: about 60 m, and never for 100° to 180° away from the gem. At 3 m/s with a fix every 5 s the request needs up to 65 m of walking (the Kalman smoother lags by up to half a step at 15 m between fixes, and only 2 fixes fall in 30 m); the property test allows 30 m plus four fix intervals.
+- Timings (walker at 1.4 m/s, a fix per second, accuracy 5): the old rule asked about 60 m after leaving; the new rule asks after about 8 m (heading, over 50°) plus 10 m, or after 25 m of offset plus 10 m of walking.
+
+### Rationale
+
+- Heading needs the odometer: a jittering walker has a fresh heading at every fix, but the odometer moves only after twice the accuracy, so 8 m of odometer implies a real displacement. The offset gate (`1.2 × accuracy`) keeps drift up to the accuracy out.
+- Two diverging fixes in a row, like the distance rule, so one outlier cannot start a reroute.
+- A request for every heading, because the planner already handles every case (reconnect, else a full plan from here avoiding the street left). The message is the exception, not the reroute.

@@ -107,7 +107,8 @@ export function useQuestRunner(reroute?: (q: QuestState) => Promise<ReroutePatch
         if (next) setQuest(next)
       })
       .catch(() => {
-        // A failed request changes nothing; the next off-route stretch asks again.
+        // A failed request changes nothing; it is no longer in flight and the retry rule asks again.
+        session.abandonReroute(ticket)
       })
   }, [])
 
