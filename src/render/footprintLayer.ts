@@ -9,8 +9,8 @@ export type RouteLine = readonly { cx: number; cy: number; along: number }[]
 /** Footprint art is 9 × 9 art pixels. */
 export const FOOT_SIZE = 9
 
-/** A print this many device px behind the hero still draws (stamp size and rounding). */
-export const ERASE_TOLERANCE_PX = 3
+/** A print this many device px past the bright/faded boundary may still draw in the style of the other side (stamp size and rounding). */
+export const FADE_TOLERANCE_PX = 3
 
 /** One footprint as a cached canvas: `px` device px per art pixel, ahead or walked colours. */
 const stamps = new Map<string, HTMLCanvasElement>()
@@ -62,29 +62,30 @@ export class FootprintLayer {
   }
 
   /**
-   * Draw the trail ahead of the hero: a print behind `shownM` metres (the hero's shown progress) is erased,
-   * not drawn dimmer. A print less than `ERASE_TOLERANCE_PX` device px behind still draws (stamp size,
-   * rounding). Returns how many were drawn.
+   * Draw the trail: a print behind `shownM` metres (the hero's shown progress) is darker and faded
+   * (`P.routeWalked`, alpha 0.6); a print ahead stays bright red. The switch sits at the hero's feet,
+   * with `FADE_TOLERANCE_PX` device px of slack for stamp size and rounding. Returns how many were drawn.
    */
   draw(ctx: CanvasRenderingContext2D, view: View, px: number, shownM: number): number {
-    return this.paint(ctx, view, px, shownM - (ERASE_TOLERANCE_PX * DEFAULT_METRES_PER_TILE) / view.scale, false)
+    const cutoff = shownM - (FADE_TOLERANCE_PX * DEFAULT_METRES_PER_TILE) / view.scale
+    return this.paint(ctx, view, px, (along) => along < cutoff)
   }
 
   /** Draw a stretch walked on an earlier route (after a reroute): every print, darker and faded. */
   drawWalked(ctx: CanvasRenderingContext2D, view: View, px: number): number {
-    return this.paint(ctx, view, px, Infinity, true)
+    return this.paint(ctx, view, px, () => true)
   }
 
-  private paint(ctx: CanvasRenderingContext2D, view: View, px: number, eraseBelowM: number, done: boolean): number {
+  private paint(ctx: CanvasRenderingContext2D, view: View, px: number, isWalked: (along: number) => boolean): number {
     const prints = this.prints(view.scale, px)
     const size = FOOT_SIZE * px
     const margin = 12 * px
     let drawn = 0
     for (const f of prints) {
-      if (!done && f.along < eraseBelowM) continue
       const x = view.originX + f.x
       const y = view.originY + f.y
       if (!(x > -margin && y > -margin && x < view.w + margin && y < view.h + margin)) continue
+      const done = isWalked(f.along)
       ctx.globalAlpha = done ? 0.6 : 1
       ctx.drawImage(stamp(f.left, dirIndex(f.angle, FOOT_DIRS), done, px), Math.round(x - size / 2), Math.round(y - size / 2))
       drawn++

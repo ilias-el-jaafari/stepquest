@@ -7,15 +7,15 @@ import { cumulativeDistances, placeCheckpoints, pointAlong } from '../routing/ch
 import { buildTileGrid } from '../tiles/rasterize.ts'
 import { questOverlay } from '../ui/questOverlay.ts'
 import type { Lighting } from './daylight.ts'
-import { ERASE_TOLERANCE_PX, FOOT_SIZE } from './footprintLayer.ts'
+import { FADE_TOLERANCE_PX, FOOT_SIZE } from './footprintLayer.ts'
 import type { LightingLayer } from './lightingLayer.ts'
 import { OverlayLayer } from './overlayLayer.ts'
 import { RouteLine } from './routeWalker.ts'
 import { installSoftCanvas } from './testing/softCanvas.ts'
 import type { View } from './view.ts'
 
-// Map-rendering 6a.4 d: the trail stays erased at the shown hero on every leg, across gem pickups, the pickup
-// dialogue (a re-render that hands the map the same fix), the last leg to the flag and a rebuilt map.
+// Map-rendering 6a.4 d: the bright/faded boundary stays at the shown hero on every leg, across gem pickups, the
+// pickup dialogue (a re-render that hands the map the same fix), the last leg to the flag and a rebuilt map.
 const grid = buildTileGrid(loadDemoOsm())
 const at = (tx: number, ty: number) => grid.tileToLatLon(tx, ty)
 const cx = Math.floor(grid.cols / 2) - 60
@@ -43,16 +43,18 @@ afterEach(() => {
 })
 
 /** Draw one overlay frame centred on the hero; return the centres (tile units) of the footprint stamps. */
-function frame(o: OverlayLayer, t: number): { x: number; y: number }[] {
+function frame(o: OverlayLayer, t: number): { x: number; y: number; faded: boolean }[] {
   const hero = o.walkerTile(t)!
   const view: View = { w: 1200, h: 1200, dpr: 1, zoom: 16, cssW: 1200, cssH: 1200, scale: SCALE, originX: Math.round(600 - hero.x * SCALE), originY: Math.round(600 - hero.y * SCALE), camX: hero.x, camY: hero.y, detail: true }
-  const out: { x: number; y: number }[] = []
+  const out: { x: number; y: number; faded: boolean }[] = []
   const ctx = new Proxy({} as Record<string, unknown>, {
     get: (target, k) =>
       k === 'drawImage'
         ? (img: { width: number; height: number }, x: number, y: number, ...rest: number[]) => {
             // Footprint stamps are the 3-argument blits of a 9 × 9 canvas (px = 1 at this zoom).
-            if (rest.length === 0 && img.width === FOOT_SIZE && img.height === FOOT_SIZE) out.push({ x: (x + FOOT_SIZE / 2 - view.originX) / SCALE, y: (y + FOOT_SIZE / 2 - view.originY) / SCALE })
+            if (rest.length === 0 && img.width === FOOT_SIZE && img.height === FOOT_SIZE) {
+              out.push({ x: (x + FOOT_SIZE / 2 - view.originX) / SCALE, y: (y + FOOT_SIZE / 2 - view.originY) / SCALE, faded: Number(target.globalAlpha) < 1 })
+            }
           }
         : typeof k === 'string' && k in target ? target[k] : () => ({ addColorStop: () => {} }),
     set: (target, k, val) => ((target[k as string] = val), true),
@@ -62,23 +64,23 @@ function frame(o: OverlayLayer, t: number): { x: number; y: number }[] {
 }
 
 /**
- * Device px by which the drawn print furthest behind the sprite lies behind it, measured on the route geometry
- * (where the print is drawn, not the distance it carries), among prints within 6 tiles of the hero and away from corners.
+ * Device px by which a stamp lies behind (positive) or ahead of (negative) the sprite, measured on the route
+ * geometry (where the print is drawn), among stamps within 6 tiles of the hero and away from corners.
  */
-function behindPx(stamps: { x: number; y: number }[], hero: { x: number; y: number }, shownM: number): number {
-  let worst = -Infinity
+function alongPx(stamps: { x: number; y: number }[], hero: { x: number; y: number }, shownM: number): number[] {
+  const out: number[] = []
   for (const s of stamps) {
     if (Math.hypot(s.x - hero.x, s.y - hero.y) > 6) continue
     // The trail cuts each corner diagonally, so a print there is nearer the leg before it than its own: skip them.
     if (corners.some((c) => Math.hypot(s.x - c.x, s.y - c.y) < 2)) continue
     const p = line.project(s, shownM, 40, 40)
     if (p.offsetU > 1) continue
-    worst = Math.max(worst, ((shownM - p.alongM) / grid.metresPerTile) * SCALE)
+    out.push(((shownM - p.alongM) / grid.metresPerTile) * SCALE)
   }
-  return worst
+  return out
 }
 
-type Leg = { worst: number; lead: number; prints: number; frames: number }
+type Leg = { worstBrightBehind: number; worstFadedAhead: number; faded: number; lead: number; prints: number; frames: number }
 
 /**
  * Walk the whole route through the real quest session, a frame every 250 ms. The map gets exactly what the quest
@@ -118,18 +120,20 @@ function walk(simulated: boolean, hooks: { atFix?: (o: OverlayLayer, t: number) 
     const shown = o.heroAlongM(t)!
     if (shown < lastShown - 1e-9) back = Math.max(back, lastShown - shown)
     lastShown = Math.max(lastShown, shown)
-    const leg = (legs[session.state.collected] ??= { worst: -Infinity, lead: 0, prints: 0, frames: 0 })
+    const leg = (legs[session.state.collected] ??= { worstBrightBehind: -Infinity, worstFadedAhead: -Infinity, faded: 0, lead: 0, prints: 0, frames: 0 })
     leg.frames++
     leg.prints += stamps.length
+    leg.faded += stamps.filter((s) => s.faded).length
     leg.lead = Math.max(leg.lead, shown - session.state.alongM)
-    leg.worst = Math.max(leg.worst, behindPx(stamps, hero, shown))
+    for (const d of alongPx(stamps.filter((s) => !s.faded), hero, shown)) leg.worstBrightBehind = Math.max(leg.worstBrightBehind, d)
+    for (const d of alongPx(stamps.filter((s) => s.faded), hero, shown)) leg.worstFadedAhead = Math.max(leg.worstFadedAhead, -d)
   }
   return { legs, back, finished: finishedAt < Infinity, collected: session.state.collected }
 }
 
-describe('footprints stay erased at the shown hero across gem pickups (6a.4 d)', () => {
+describe('footprints fade at the shown hero across gem pickups (6a.4 d)', () => {
   for (const simulated of [true, false]) {
-    it(`${simulated ? 'simulated walk' : 'real GPS walk'}: every leg, to the flag, has no print behind the sprite and the progress never goes back`, () => {
+    it(`${simulated ? 'simulated walk' : 'real GPS walk'}: every leg, to the flag, fades behind the sprite, stays bright ahead, and the progress never goes back`, () => {
       const { legs, back, finished, collected } = walk(simulated)
       expect(finished).toBe(true)
       expect(collected).toBe(3)
@@ -138,14 +142,16 @@ describe('footprints stay erased at the shown hero across gem pickups (6a.4 d)',
         const leg = legs[k]!
         expect(leg.frames).toBeGreaterThan(100)
         expect(leg.prints).toBeGreaterThan(1000)
+        expect(leg.faded).toBeGreaterThan(100)
         expect(leg.lead).toBeGreaterThan(0.5) // the sprite leads the last fix, so a cutoff at the fix would fail
-        expect(leg.worst).toBeLessThanOrEqual(ERASE_TOLERANCE_PX + 1)
+        expect(leg.worstBrightBehind).toBeLessThanOrEqual(FADE_TOLERANCE_PX + 1)
+        expect(leg.worstFadedAhead).toBeLessThanOrEqual(FADE_TOLERANCE_PX + 1)
       }
       expect(back).toBe(0)
     })
   }
 
-  it('a map rebuilt mid-leg after a pickup (moved frame) keeps the hero where it was shown and the trail erased there', () => {
+  it('a map rebuilt mid-leg after a pickup (moved frame) keeps the hero where it was shown and the fade there', () => {
     let rebuilt: { before: number; after: number; fix: number } | undefined
     const { legs, back } = walk(true, {
       atFix: (o, t) => {
@@ -165,7 +171,9 @@ describe('footprints stay erased at the shown hero across gem pickups (6a.4 d)',
     expect(rebuilt!.before - rebuilt!.fix).toBeGreaterThan(0.5) // the old map showed the hero ahead of the fix
     expect(rebuilt!.after).toBeCloseTo(rebuilt!.before, 6)
     expect(back).toBe(0)
-    expect(legs[1]!.worst).toBeLessThanOrEqual(ERASE_TOLERANCE_PX + 1)
+    expect(legs[1]!.worstBrightBehind).toBeLessThanOrEqual(FADE_TOLERANCE_PX + 1)
+    expect(legs[1]!.worstFadedAhead).toBeLessThanOrEqual(FADE_TOLERANCE_PX + 1)
+    expect(legs[1]!.faded).toBeGreaterThan(100)
   })
 
   it('a carried progress only applies to the same route, and setting the same route again keeps the hero', () => {

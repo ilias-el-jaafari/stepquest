@@ -108,8 +108,20 @@ describe('FootprintLayer', () => {
     expect(all).toBe(calls.length)
     expect(all).toBeGreaterThan(20)
     expect(l.draw(ctx, view(16, -5000), 1, -1)).toBe(0)
-    expect(l.draw(ctx, view(16, 0), 1, 1e9)).toBe(0)
+    expect(l.draw(ctx, view(16, 0), 1, 1e9)).toBe(all) // walked past the end: every print is still drawn, faded
     expect(l.drawWalked(ctx, view(16, 0), 1)).toBe(all)
+    const faded: number[] = []
+    const bright: number[] = []
+    let alpha = 1
+    const split = {
+      get globalAlpha() { return alpha },
+      set globalAlpha(v: number) { alpha = v },
+      drawImage: () => (alpha < 1 ? faded : bright).push(1),
+    } as unknown as CanvasRenderingContext2D
+    // Mid-route: prints behind the cutoff are faded, prints ahead stay bright.
+    l.draw(split, view(16, 0), 1, 50)
+    expect(faded.length).toBeGreaterThan(5)
+    expect(bright.length).toBeGreaterThan(5)
     restore()
   })
 })

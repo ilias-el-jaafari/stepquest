@@ -1108,3 +1108,19 @@ In all of these runs the cutoff equalled the sprite's progress in every frame, b
 `src/render/trailAcrossPickup.test.ts` walks the Z route (300 m per leg, gem 1 and gem 2 at the corners, the flag at the end) through `QuestSession` and `questOverlay`, a frame every 250 ms, the pickup dialogue's re-renders and a re-render every 300 ms, simulated (5 m/s) and real GPS (1.6 m/s with the glide). On every leg to the flag the drawn print furthest behind the sprite, measured on the route geometry, is within `ERASE_TOLERANCE_PX` + 1, the sprite leads the last fix by more than 0.5 m, and the shown progress never goes back. It fails with the cutoff at the last fix (63 px simulated, 11 px GPS) and with a walker reset at each pickup. A third case rebuilds the overlay halfway along leg 2 and fails on the previous code (the hero went back 15.4 m); a fourth checks that a carry applies to the same route only and that setting the same route again keeps the hero. `MapView.test.tsx` checks that a moved frame hands the progress over before the route. No golden frame changes.
 
 Not changed: walked stretches of an earlier route (`walkedBefore`) stay drawn darker and faded (6a.4 b). In a noisy simulation the heading rule can still trigger a reroute, after which the simulator keeps walking the old track; that is quest behaviour, outside this task.
+
+
+## Walked footprints fade at the hero's feet (requirement 6a.4 a to d, task M4)
+
+### What was wrong
+
+Task M2 treated the field report as "the walked trail should disappear" and skipped prints behind the hero. The iPhone clip of the same walk shows the intended look: prints behind the hero stay drawn, darker and faded (`P.routeWalked`, alpha 0.6), and prints ahead stay bright red. The original bug was only that the bright-to-faded boundary lagged a few steps behind the sprite, because the cutoff used the last fix. That cutoff fix (heroAlongM, the start-tile signed distances, and the resume-across-rebuild of task M3) stays.
+
+### Decision
+
+- `FootprintLayer.draw(ctx, view, px, shownM)` draws every on-screen print. A print with `along < shownM - FADE_TOLERANCE_PX × metresPerTile / scale` uses the walked stamp and alpha 0.6; a print ahead stays bright. The 3 device px of slack is for the 9-art-pixel stamp and `Math.round`. `drawWalked` is unchanged for `walkedBefore` layers.
+- `OverlayLayer.draw` still passes `heroAlongM(now) ?? quest.alongM ?? -Infinity` (task M2). `RouteWalker.resumeAt` and the map-rebuild carry (task M3) are unchanged, so the boundary does not jump back when the frame moves.
+
+### Testing
+
+`trailErased.test.ts` and `trailAcrossPickup.test.ts` now record whether each 9 × 9 stamp was faded (alpha < 1) and check both sides of the boundary: no bright print more than `FADE_TOLERANCE_PX` (+1 for rounding) behind the sprite, no faded print more than that ahead of it, and that faded prints are actually drawn. The simulated and real-GPS walks, the lead over the last fix, the walk across both gems to the flag, and the mid-leg rebuild stay. `layers.test.ts` checks a mid-route mix of faded and bright stamps, and that walking past the end still draws every print, faded. Goldens that include a walked stretch are updated on purpose: the first 40 m of prints, erased after M2, are faded again, now cut at the shown hero.

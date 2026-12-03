@@ -332,3 +332,16 @@ Verification (task M1.4): ES 390×844 @2x in `shots/M1-station-{before,after}-es
     - _Requirements: 6a.4 d_
   - [x] M3.4 `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build` (no golden changes)
     - _Requirements: all_
+
+
+## Walked footprints fade at the hero's feet (task M4, requirement 6a.4 a to d)
+
+- [x] M4 Walked prints stay drawn, faded, at the shown hero
+  - [x] M4.1 Spec first: requirement 6a.4 a and d amended (fade, not erase), design "Walked footprints fade at the hero's feet"
+    - _Requirements: 6a.4_
+  - [x] M4.2 Tests: `trailErased.test.ts` and `trailAcrossPickup.test.ts` (bright never behind, faded never ahead, faded prints are drawn; simulated and real GPS; across pickups and a map rebuild), `layers.test.ts` (mid-route mix, past-the-end still draws faded)
+    - _Requirements: 6a.4 a to d_
+  - [x] M4.3 `FootprintLayer.draw` fades walked prints at `shownM` (`FADE_TOLERANCE_PX`); `heroAlongM` cutoff, signed end distances and the rebuild carry stay
+    - _Requirements: 6a.4 a to d_
+  - [x] M4.4 Goldens on purpose if a walked stretch is in frame, `npm run lint`, `npx tsc -b`, `npm test`, `TZ=UTC CI=true npx vitest run`, `npm run build`
+    - _Requirements: all_

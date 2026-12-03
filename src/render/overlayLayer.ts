@@ -253,12 +253,12 @@ export class OverlayLayer {
     let animating = false
     if (this.avoided.length) drawAvoided(ctx, v, this.avoided)
 
-    // Route: red pixel footprints along the path (erased behind the hero).
+    // Route: red pixel footprints along the path (faded behind the hero, bright ahead).
     if (!this.trail.isEmpty || this.walked.length) {
       const px = artUnit(v)
       // Walked stretches of routes left behind by a reroute: all walked, under the current route.
       for (const layer of this.walked) layer.drawWalked(ctx, v, px)
-      // Erased where the hero's shown progress has passed (not the last fix: the sprite glides ahead of it).
+      // Faded where the hero's shown progress has passed (not the last fix: the sprite glides ahead of it).
       this.trail.draw(ctx, v, px, this.heroAlongM(now) ?? this.quest?.alongM ?? -Infinity)
     }
 

@@ -2,15 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadDemoOsm } from '../osm/demo.ts'
 import { cumulativeDistances, pointAlong } from '../routing/checkpoints.ts'
 import { buildTileGrid } from '../tiles/rasterize.ts'
-import { ERASE_TOLERANCE_PX, FOOT_SIZE } from './footprintLayer.ts'
+import { FADE_TOLERANCE_PX, FOOT_SIZE } from './footprintLayer.ts'
 import type { Lighting } from './daylight.ts'
 import type { LightingLayer } from './lightingLayer.ts'
 import { OverlayLayer } from './overlayLayer.ts'
 import { installSoftCanvas } from './testing/softCanvas.ts'
 import type { View } from './view.ts'
 
-// The footprint trail is erased at the hero's feet (map-rendering requirement 6a.4): no print behind the
-// *shown* hero, which glides between fixes, not behind the last fix.
+// The footprint trail fades at the hero's feet (map-rendering requirement 6a.4): bright prints never lie
+// behind the *shown* hero, faded prints never lie ahead of it. The cutoff follows the glide, not the last fix.
 const grid = buildTileGrid(loadDemoOsm())
 const at = (tx: number, ty: number) => grid.tileToLatLon(tx, ty)
 const cx = Math.floor(grid.cols / 2)
@@ -44,9 +44,11 @@ function walk(simulated: boolean) {
   o.setRoute(route)
   const mps = simulated ? 5 : 1.6
   const fixEvery = simulated ? 1000 : 2000
-  let worst = Infinity
+  let worstBright = Infinity
+  let worstFadedAhead = -Infinity
   let lead = 0
   let drawnAny = 0
+  let fadedAny = 0
   for (let t = 0; t <= 60_000; t += 250) {
     now = t
     if (t % fixEvery === 0) {
@@ -57,32 +59,40 @@ function walk(simulated: boolean) {
     const shown = o.heroAlongM(t)!
     lead = Math.max(lead, shown - ((mps * Math.floor(t / fixEvery) * fixEvery) / 1000))
     // The whole overlay frame; footprint stamps are the 3-argument blits of a 9 × 9 canvas (px = 1 at this zoom).
-    const xs: number[] = []
+    const bright: number[] = []
+    const faded: number[] = []
     const ctx = new Proxy({} as Record<string, unknown>, {
       get: (target, k) =>
         k === 'drawImage'
           ? (img: { width: number; height: number }, x: number, ...rest: number[]) => {
-              if (rest.length === 1 && img.width === FOOT_SIZE && img.height === FOOT_SIZE) xs.push(x + FOOT_SIZE / 2)
+              if (rest.length === 1 && img.width === FOOT_SIZE && img.height === FOOT_SIZE) {
+                ;((Number(target.globalAlpha) < 1 ? faded : bright)).push(x + FOOT_SIZE / 2)
+              }
             }
           : typeof k === 'string' && k in target ? target[k] : () => ({ addColorStop: () => {} }),
       set: (target, k, val) => ((target[k as string] = val), true),
     }) as unknown as CanvasRenderingContext2D
     o.draw(ctx, view, { lamps: 0 } as Lighting, t)
     const heroX = view.originX + hero.x * SCALE
-    drawnAny += xs.length
-    // Prints on the east leg only (the leg the hero is on), measured along x.
-    for (const x of xs.filter((x) => x < view.originX + (START.x + 80) * SCALE)) worst = Math.min(worst, x - heroX)
+    const onLeg = (x: number) => x < view.originX + (START.x + 80) * SCALE
+    drawnAny += bright.length + faded.length
+    // Bright prints on the east leg must not sit behind the sprite; faded prints must not sit ahead of it.
+    for (const x of bright.filter(onLeg)) worstBright = Math.min(worstBright, x - heroX)
+    for (const x of faded.filter(onLeg)) worstFadedAhead = Math.max(worstFadedAhead, x - heroX)
+    fadedAny += faded.length
   }
-  return { worst, lead, drawnAny }
+  return { worstBright, worstFadedAhead, lead, drawnAny, fadedAny }
 }
 
-describe('footprints are erased behind the shown hero', () => {
+describe('footprints fade at the shown hero', () => {
   for (const simulated of [true, false]) {
-    it(`${simulated ? 'simulated walk' : 'real GPS walk'}: no print lies behind the sprite, whose lead over the fix is real`, () => {
-      const { worst, lead, drawnAny } = walk(simulated)
+    it(`${simulated ? 'simulated walk' : 'real GPS walk'}: bright prints stay at or ahead of the sprite, faded prints stay at or behind it, and the sprite leads the fix`, () => {
+      const { worstBright, worstFadedAhead, lead, drawnAny, fadedAny } = walk(simulated)
       expect(drawnAny).toBeGreaterThan(100)
+      expect(fadedAny).toBeGreaterThan(100)
       expect(lead).toBeGreaterThan(0.5) // the sprite really is ahead of the last fix, else the test proves nothing
-      expect(worst).toBeGreaterThanOrEqual(-ERASE_TOLERANCE_PX - 1)
+      expect(worstBright).toBeGreaterThanOrEqual(-FADE_TOLERANCE_PX - 1)
+      expect(worstFadedAhead).toBeLessThanOrEqual(FADE_TOLERANCE_PX + 1)
     })
   }
 
